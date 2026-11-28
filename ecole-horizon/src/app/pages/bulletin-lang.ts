@@ -5,7 +5,7 @@ type Labels = {
   year: string; title: string; band: string; bandYear: string; matricule: string; classe: string; ne: string; lieu: string; sexe: string; M: string; F: string;
   h: string[]; conduite: string; moygen: string; rang: string; mention: string; assid: string; absences: string; conseil: string; conseilCourt: string;
   fin: string; decision: string; avecmoy: string; bilan: string; cls: string; coef: string; moyan: string; rangan: string; pp: string; dir: string; parent: string;
-  prov: string; rangClasse: string; moyClasse: string; vous: string; matiere: string; moy: string; moyenne: string; classeCourt: string; lieuSeul: string;
+  prov: string; autres: string; total: string; rangClasse: string; moyClasse: string; vous: string; matiere: string; moy: string; moyenne: string; classeCourt: string; lieuSeul: string;
   mentions: Record<string, string>; decisions: Record<string, string>;
 };
 
@@ -20,7 +20,7 @@ const L: Record<string, Labels> = {
     moygen: 'Moyenne générale', rang: 'Rang', mention: 'Mention', assid: 'Assiduité', absences: '{a} absence(s) dont {j} justifiée(s) · {r} retard(s)',
     conseil: 'Appréciation du conseil de classe', conseilCourt: 'Conseil de classe', fin: 'Fin d’année', decision: 'Décision du conseil de classe : ',
     avecmoy: ' avec une moyenne annuelle de {m} / 20', bilan: 'Bilan de l’année', cls: 'Classe : moy. {a} · max {b} · min {c}', coef: 'coef. {c}',
-    moyan: 'Moyenne annuelle', rangan: 'Rang annuel', pp: 'Le professeur principal', dir: 'Le directeur', parent: 'Le parent ou tuteur', prov: 'PROVISOIRE',
+    moyan: 'Moyenne annuelle', rangan: 'Rang annuel', pp: 'Le professeur principal', dir: 'Le directeur', parent: 'Le parent ou tuteur', prov: 'PROVISOIRE', autres: 'Autres matières', total: 'Total {g}',
     rangClasse: 'Rang dans la classe', moyClasse: 'Moyenne de la classe', vous: 'Vous / classe (trait orange)', matiere: 'Matière', moy: 'Moy.', moyenne: 'Moyenne', classeCourt: 'Classe',
     mentions: zip(MENTIONS), decisions: { admis: 'Admis(e)', redouble: 'Redouble', exclu: 'Exclu(e)', conseil: 'Conseil à réunir' },
   },
@@ -31,7 +31,7 @@ const L: Record<string, Labels> = {
     moygen: 'المعدل العام', rang: 'الرتبة', mention: 'التقدير', assid: 'المواظبة', absences: '{a} غياب منها {j} مبرر · {r} تأخر',
     conseil: 'ملاحظة مجلس القسم', conseilCourt: 'مجلس القسم', fin: 'نهاية السنة', decision: 'قرار مجلس القسم: ',
     avecmoy: ' بمعدل سنوي قدره {m} / 20', bilan: 'حصيلة السنة', cls: 'القسم: المعدل {a} · الأعلى {b} · الأدنى {c}', coef: 'المعامل {c}',
-    moyan: 'المعدل السنوي', rangan: 'الرتبة السنوية', pp: 'الأستاذ الرئيسي', dir: 'المدير', parent: 'الولي', prov: 'مؤقت',
+    moyan: 'المعدل السنوي', rangan: 'الرتبة السنوية', pp: 'الأستاذ الرئيسي', dir: 'المدير', parent: 'الولي', prov: 'مؤقت', autres: 'مواد أخرى', total: 'مجموع {g}',
     rangClasse: 'الرتبة في القسم', moyClasse: 'معدل القسم', vous: 'التلميذ / القسم (الخط البرتقالي)', matiere: 'المادة', moy: 'المعدل', moyenne: 'المعدل', classeCourt: 'القسم',
     mentions: zip(['حسن جدا', 'حسن', 'مستحسن', 'مقبول', 'غير كاف']), decisions: { admis: 'ناجح(ة)', redouble: 'يعيد السنة', exclu: 'مفصول(ة)', conseil: 'يعرض على مجلس القسم' },
   },
@@ -42,7 +42,7 @@ const L: Record<string, Labels> = {
     moygen: 'Overall average', rang: 'Rank', mention: 'Grade', assid: 'Attendance', absences: '{a} absence(s), {j} excused · {r} late arrival(s)',
     conseil: 'Class council comments', conseilCourt: 'Class council', fin: 'End of year', decision: 'Class council decision: ',
     avecmoy: ' with a yearly average of {m} / 20', bilan: 'Year summary', cls: 'Class: avg. {a} · max {b} · min {c}', coef: 'coef. {c}',
-    moyan: 'Yearly average', rangan: 'Yearly rank', pp: 'Form teacher', dir: 'Head teacher', parent: 'Parent or guardian', prov: 'DRAFT',
+    moyan: 'Yearly average', rangan: 'Yearly rank', pp: 'Form teacher', dir: 'Head teacher', parent: 'Parent or guardian', prov: 'DRAFT', autres: 'Other subjects', total: 'Total {g}',
     rangClasse: 'Rank in class', moyClasse: 'Class average', vous: 'You / class (orange line)', matiere: 'Subject', moy: 'Avg.', moyenne: 'Average', classeCourt: 'Class',
     mentions: zip(['Very good', 'Good', 'Fairly good', 'Pass', 'Insufficient']), decisions: { admis: 'Promoted', redouble: 'Repeats the year', exclu: 'Excluded', conseil: 'Council to meet' },
   },
@@ -53,7 +53,7 @@ const L: Record<string, Labels> = {
     moygen: 'Media general', rang: 'Puesto', mention: 'Calificación', assid: 'Asistencia', absences: '{a} falta(s), {j} justificada(s) · {r} retraso(s)',
     conseil: 'Observación del consejo de clase', conseilCourt: 'Consejo de clase', fin: 'Fin de curso', decision: 'Decisión del consejo de clase: ',
     avecmoy: ' con una media anual de {m} / 20', bilan: 'Balance del curso', cls: 'Clase: media {a} · máx. {b} · mín. {c}', coef: 'coef. {c}',
-    moyan: 'Media anual', rangan: 'Puesto anual', pp: 'El profesor tutor', dir: 'El director', parent: 'El padre, la madre o el tutor', prov: 'PROVISIONAL',
+    moyan: 'Media anual', rangan: 'Puesto anual', pp: 'El profesor tutor', dir: 'El director', parent: 'El padre, la madre o el tutor', prov: 'PROVISIONAL', autres: 'Otras asignaturas', total: 'Total {g}',
     rangClasse: 'Puesto en la clase', moyClasse: 'Media de la clase', vous: 'Usted / clase (línea naranja)', matiere: 'Asignatura', moy: 'Media', moyenne: 'Media', classeCourt: 'Clase',
     mentions: zip(['Sobresaliente', 'Notable', 'Bien', 'Aprobado', 'Insuficiente']), decisions: { admis: 'Promociona', redouble: 'Repite curso', exclu: 'Expulsado(a)', conseil: 'Consejo por reunir' },
   },
@@ -64,7 +64,7 @@ const L: Record<string, Labels> = {
     moygen: 'Gesamtdurchschnitt', rang: 'Rang', mention: 'Prädikat', assid: 'Anwesenheit', absences: '{a} Fehltag(e), davon {j} entschuldigt · {r} Verspätung(en)',
     conseil: 'Bemerkung der Klassenkonferenz', conseilCourt: 'Klassenkonferenz', fin: 'Schuljahresende', decision: 'Beschluss der Klassenkonferenz: ',
     avecmoy: ' mit einem Jahresdurchschnitt von {m} / 20', bilan: 'Jahresbilanz', cls: 'Klasse: Schnitt {a} · max. {b} · min. {c}', coef: 'Koef. {c}',
-    moyan: 'Jahresdurchschnitt', rangan: 'Jahresrang', pp: 'Klassenlehrer(in)', dir: 'Schulleitung', parent: 'Erziehungsberechtigte(r)', prov: 'VORLÄUFIG',
+    moyan: 'Jahresdurchschnitt', rangan: 'Jahresrang', pp: 'Klassenlehrer(in)', dir: 'Schulleitung', parent: 'Erziehungsberechtigte(r)', prov: 'VORLÄUFIG', autres: 'Weitere Fächer', total: 'Summe {g}',
     rangClasse: 'Rang in der Klasse', moyClasse: 'Klassenschnitt', vous: 'Du / Klasse (orange Linie)', matiere: 'Fach', moy: 'Schnitt', moyenne: 'Durchschnitt', classeCourt: 'Klasse',
     mentions: zip(['Sehr gut', 'Gut', 'Befriedigend', 'Ausreichend', 'Ungenügend']), decisions: { admis: 'Versetzt', redouble: 'Wiederholt das Jahr', exclu: 'Ausgeschlossen', conseil: 'Konferenz einzuberufen' },
   },

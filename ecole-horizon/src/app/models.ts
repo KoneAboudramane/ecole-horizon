@@ -66,6 +66,10 @@ export interface SchoolSettings {
   bulletinBlocage?: 'aucun' | 'retard' | 'total'; // bulletin des familles bloqué si impayé : échéances échues (« retard », par défaut) ou toute la scolarité
   entetePays?: string; // en-tête du bulletin (modèle classique) : « République de Côte d’Ivoire » par défaut ; vide = ligne omise
   enteteDevise?: string; // « Union – Discipline – Travail » par défaut
+  bulletin?: unknown; // présentation du bulletin (voir bulletin-config.ts) ; absent ou vide : bulletin habituel
+  bulletinImagesSet?: string[]; // images du bulletin présentes (bannière, filigrane, signature, tampon) ; elles se chargent à part
+  modeleSurMesure?: string; // modèle de bulletin programmé pour l'école (attribué par la plateforme) ; vide : modèles habituels
+  modeleSurMesureNom?: string;
   eleveVoitCahier?: boolean; // l'élève voit le cahier de textes (non par défaut : réservé aux parents et au personnel)
   conduiteInAverage?: boolean; // la conduite entre dans la moyenne générale (oui par défaut)
   conduiteCoef?: number;

@@ -100,14 +100,19 @@ export class Api {
   }
 
   /** Télécharge un fichier binaire (PDF…) avec le jeton de session. */
-  async blob(path: string, retry = true): Promise<Blob> {
-    const headers = this.auth({});
+  /** Fichier produit par le serveur ; avec `body`, la demande est envoyée en POST (JSON). */
+  async blob(path: string, retry = true, body?: unknown): Promise<Blob> {
+    const headers = this.auth(body === undefined ? {} : { 'Content-Type': 'application/json' });
     let res: Response;
-    try { res = await fetch(this.url(path), { headers }); } catch { throw new ApiError('Serveur injoignable. Vérifiez votre connexion ou réessayez dans un instant.', 0); }
-    if (res.status === 401 && retry && this.refreshToken && (await this.refreshAccess())) return this.blob(path, false);
+    try { res = await fetch(this.url(path), body === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(body) }); } catch { throw new ApiError('Serveur injoignable. Vérifiez votre connexion ou réessayez dans un instant.', 0); }
+    if (res.status === 401 && retry && this.refreshToken && (await this.refreshAccess())) return this.blob(path, false, body);
     if (!res.ok) {
       let detail = 'Le fichier n’a pas pu être généré.';
-      try { detail = ((await res.json()) as { detail?: string }).detail ?? detail; } catch { /* corps non JSON */ }
+      try {
+        const j = (await res.json()) as Record<string, unknown>;
+        const first = Object.values(j).flat()[0];   // erreur d'un champ : { bulletin: ["…"] }
+        detail = (typeof j['detail'] === 'string' ? j['detail'] : typeof first === 'string' ? first : '') || detail;
+      } catch { /* corps non JSON */ }
       throw new ApiError(detail, res.status);
     }
     return res.blob();

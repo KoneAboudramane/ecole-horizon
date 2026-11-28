@@ -8,6 +8,7 @@ import { dateFr, dateLong, fnum, toCsv } from '../format';
 import { Horaires, Timetable, DAYS } from '../modules/timetable';
 import { SallesCard } from './salles';
 import { ConduiteReglages } from './conduite';
+import { BulletinReglages } from './bulletin-reglages';
 import { SeriesCard } from './series';
 import { Groupe, LogEntry, ROLE_LABEL, Role, TemplateId, User } from '../models';
 import { Roles } from '../modules/roles';
@@ -338,7 +339,7 @@ export class ComptesPage {
 // ---------- Paramètres ----------
 @Component({
   selector: 'app-parametres',
-  imports: [FormsModule, SchoolLogo, SallesCard, ConduiteReglages, SeriesCard],
+  imports: [FormsModule, SchoolLogo, SallesCard, ConduiteReglages, BulletinReglages, SeriesCard],
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Paramètres de l’école</h1><p>Identité, couleur de la plateforme, modèle de bulletin et règles de calcul.</p></div></div>
@@ -490,6 +491,7 @@ export class ComptesPage {
         }
       </div>
     </div>
+    @if (!techOnly()) { <app-bulletin-reglages /> }
     <app-series-card />
   </div>`,
   styles: '.logo-edit { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding-bottom: 6px; } .row-gap { display: flex; gap: 8px; flex-wrap: wrap; } label.btn { cursor: pointer; } label.btn.disabled { opacity: .5; pointer-events: none; } .per-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .per-row .grow { flex: 1 1 150px; min-width: 0; } .slot-row { display: flex; gap: 8px; align-items: center; } .slot-row .inline-input { width: 76px; flex: none; } .slot-row .grow { flex: 1; min-width: 0; } .days { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; } @media (max-width: 560px) { .slot-row { flex-wrap: wrap; } .slot-row .grow { flex-basis: 100%; order: 5; } } .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-inline-end: 7px; vertical-align: -1px; }',

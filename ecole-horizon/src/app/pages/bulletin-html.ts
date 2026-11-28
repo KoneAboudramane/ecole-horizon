@@ -4,6 +4,7 @@ import { AnnualSummary, MODE_LABEL, Payment, StudentStatement, TemplateId } from
 import { dateFr, fnum, rangLabel } from '../format';
 import { DECISION_LABEL, mention } from '../engine';
 import { BulletinLang, bulletinLang } from './bulletin-lang';
+import { COLONNES, Colonne, groupTotal, normalizeBulletin, orderedRows } from '../bulletin-config';
 
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -62,9 +63,19 @@ export const BULLETIN_CSS = `
 [dir=rtl] .bl th, [dir=rtl] .bl-moderne th, [dir=rtl] .bl-compact th { text-align: right; }
 [dir=rtl] .bl .num { text-align: left; }
 [dir=rtl] .bl-classique .head .r { text-align: left; }
+.bl tr.grp td { background: #e3e8e5; font-weight: 700; }
+.bl tr.tot td { background: #f3f5f4; border-top: 1.5px solid #888; }
+.bl .ban { display: block; max-width: 100%; max-height: 120px; margin: 0 auto 10px; }
+.bl.has-wm { position: relative; isolation: isolate; }
+.bl .wm { position: absolute; inset: 0; margin: auto; width: 60%; max-height: 70%; object-fit: contain; opacity: .09; pointer-events: none; z-index: -1; }
+.bl .sigimg { display: flex; gap: 8px; align-items: center; margin: 4px 0; } .bl .sigimg img { max-height: 46px; max-width: 130px; }
+.bl .ttl { font-size: 18px; margin: 4px 0 12px; color: var(--b); }
+.bl.cadre-simple { outline: 2px solid var(--b); outline-offset: -8px; }
+.bl.cadre-double { outline: 5px double var(--b); outline-offset: -10px; }
 `;
 
-interface Line { name: string; coef: number; mc: number | null; compo: number | null; moy: number | null; rang: number | null; cm: number | null; app: string; teacher: string; }
+/** `code` : code de la matière (vide pour la ligne de conduite, qui reste en dernier, hors des groupes). */
+interface Line { code: string; name: string; coef: number; mc: number | null; compo: number | null; moy: number | null; rang: number | null; cm: number | null; app: string; teacher: string; }
 
 function build(s: Store, studentId: string, published: boolean, T: BulletinLang) {
   const st = s.studentById().get(studentId)!;
@@ -73,11 +84,11 @@ function build(s: Store, studentId: string, published: boolean, T: BulletinLang)
   const res = stats?.results.get(studentId);
   const termId = s.termId();
   const lines: Line[] = (res?.subjects ?? []).map((r) => ({
-    name: s.subjectById().get(r.subjectId)?.name ?? '', coef: r.coef, mc: r.mc, compo: r.compo, moy: r.moy, rang: r.rang, cm: r.classMoy,
+    code: r.subjectId, name: s.subjectById().get(r.subjectId)?.name ?? '', coef: r.coef, mc: r.mc, compo: r.compo, moy: r.moy, rang: r.rang, cm: r.classMoy,
     app: s.apprec()[`${studentId}|${termId}|${r.subjectId}`] ?? '', teacher: s.teacherOf(cl.id, r.subjectId)?.name ?? '',
   }));
   const cd = res?.conduite;
-  if (cd) lines.push({ name: T.code === 'fr' ? (cd.inAverage ? 'Conduite' : 'Conduite (hors moyenne)') : T.t('conduite'), coef: cd.inAverage ? cd.coef : 0, mc: null, compo: null, moy: cd.note, rang: null, cm: null, app: T.code === 'fr' ? `Sur ${fnum(cd.max, 0)}` : `/ ${T.num(cd.max, 0)}`, teacher: '' });
+  if (cd) lines.push({ code: '', name: T.code === 'fr' ? (cd.inAverage ? 'Conduite' : 'Conduite (hors moyenne)') : T.t('conduite'), coef: cd.inAverage ? cd.coef : 0, mc: null, compo: null, moy: cd.note, rang: null, cm: null, app: T.code === 'fr' ? `Sur ${fnum(cd.max, 0)}` : `/ ${T.num(cd.max, 0)}`, teacher: '' });
   const abs = s.absByStudent().get(studentId) ?? { a: 0, r: 0, aJust: 0, pending: 0 };
   return {
     st, cl, lines, res, stats, eff: stats?.effectif ?? s.studentsByClass().get(cl.id)?.length ?? 0, abs,
@@ -107,16 +118,18 @@ function annualBox(an: AnnualSummary | null, seuils: Parameters<typeof mention>[
 
 /** `annual` : bilan de l'année fourni par l'appelant (mode serveur) ; non fourni, il est calculé localement sur le bulletin de la dernière période.
  *  Le bulletin est rédigé dans la langue du cursus (en arabe : de droite à gauche). */
-export function bulletinHtml(s: Store, studentId: string, tpl: TemplateId, published: boolean, annual?: AnnualSummary | null): string {
+/** `config` : présentation à essayer (Paramètres) au lieu de celle enregistrée par l'école. */
+export function bulletinHtml(s: Store, studentId: string, tpl: TemplateId, published: boolean, annual?: AnnualSummary | null, config?: unknown): string {
   const st = s.studentById().get(studentId);
   if (!st || !s.classById().get(st.classId)) return `<div class="bl"><p>${esc(st ? st.prenoms : 'Cet élève')} n’a pas encore de classe pour cette année : le bulletin sera disponible quand la classe lui sera attribuée.</p></div>`;
   const T = bulletinLang(s.currentCursus()?.langue);
-  const html = bulletinBody(s, studentId, tpl, published, annual, T);
+  const html = bulletinBody(s, studentId, tpl, published, annual, T, config);
   return T.rtl ? `<div dir="rtl" lang="ar">${html}</div>` : html;
 }
 
-function bulletinBody(s: Store, studentId: string, tpl: TemplateId, published: boolean, annual: AnnualSummary | null | undefined, T: BulletinLang): string {
+function bulletinBody(s: Store, studentId: string, tpl: TemplateId, published: boolean, annual: AnnualSummary | null | undefined, T: BulletinLang, config?: unknown): string {
   const d = build(s, studentId, published, T);
+  const B = normalizeBulletin(config ?? d.sc.bulletin); // présentation choisie par l'école (vide : bulletin habituel)
   const fr = T.code === 'fr';
   const last = s.isLastTerm();
   const anData = annual !== undefined ? annual : last ? s.annualSummary(studentId, published) ?? null : null;
@@ -126,47 +139,89 @@ function bulletinBody(s: Store, studentId: string, tpl: TemplateId, published: b
   const rang = esc(T.rang(d.rang, d.eff));
   const absTxt = T.t('absences', { a: d.abs.a, j: d.abs.aJust, r: d.abs.r });
   const born = T.t('ne', { d: dateFr(d.st.naissance) });
+  const titre = B.titre ? B.titre.replace('{periode}', d.term) : '';
   // Décision de fin d'année : seulement sur le bulletin de la dernière période, avec la moyenne annuelle
   const anMoy = anData?.moyenne ?? null;
   const dec = last && d.decision ? `<div class="box"><b>${esc(T.t('fin'))}</b>${esc(T.t('decision'))}<strong>${esc(T.decision(d.decision.value))}</strong>${anMoy !== null ? withAnnual(T, anMoy) : ''}${d.decision.comment ? ' · ' + esc(d.decision.comment) : ''}</div>` : '';
-  const who = (title: string, name: string) => `<div>${esc(title)}${name ? `<br><b>${esc(name)}</b>` : ''}</div>`;
-  const sign = `<div class="sign">${who(T.t('pp'), d.pp)}${who(T.t('dir'), d.sc.directorName || d.sc.director)}${who(T.t('parent'), '')}</div>`;
-  const foot = `<p class="mark">${esc(d.school)} · ${esc(d.sc.address)} · ${esc(d.sc.phone)}</p>`;
-  const conseilBox = (label: string, style = '') => `<div class="box"${style}><b>${esc(label)}</b>${esc(d.conseil) || '—'}</div>`;
+  // Images de l'école (bannière, filigrane, signature, tampon) et cadre de la page
+  const imgs = s.bulletinImages() ?? {};
+  const img = (k: string, cls = '') => imgs[k] ? `<img${cls ? ` class="${cls}"` : ''} src="${esc(imgs[k])}" alt="">` : '';
+  const ban = img('banniere', 'ban');
+  const wm = imgs['filigrane'] ? `<img class="wm" src="${esc(imgs['filigrane'])}" alt="" aria-hidden="true">` : '';
+  const extraCls = (wm ? ' has-wm' : '') + (B.cadre !== 'aucun' ? ` cadre-${B.cadre}` : '');
+  const marks = img('signature') + img('tampon');
+  const who = (title: string, name: string, extra = '') => `<div>${esc(title)}${extra ? `<div class="sigimg">${extra}</div>` : ''}${name ? `${extra ? '' : '<br>'}<b>${esc(name)}</b>` : ''}</div>`;
+  const sg = B.signatures;
+  const sign = B.blocs.signatures ? `<div class="sign">${who(sg[0] || T.t('pp'), d.pp)}${who(sg[1] || T.t('dir'), d.sc.directorName || d.sc.director, marks)}${who(sg[2] || T.t('parent'), '')}</div>` : '';
+  const pied = B.pied ? `<p class="mark">${esc(B.pied)}</p>` : '';
+  const foot = `${pied}<p class="mark">${esc(d.school)} · ${esc(d.sc.address)} · ${esc(d.sc.phone)}</p>`;
+  const conseilBox = (label: string, style = '') => B.blocs.conseil ? `<div class="box"${style}><b>${esc(label)}</b>${esc(d.conseil) || '—'}</div>` : '';
+  const assid = B.blocs.assiduite ? absTxt : '';
+  const on = (k: Colonne) => B.colonnes[k].on;
+  const head = (k: Colonne, usual: string) => esc(B.colonnes[k].titre || usual);
+  // Lignes du tableau : matières (groupées si l'école le demande, avec un total par groupe), puis la conduite
+  const tableRows = (n: number, line: (l: Line) => string, total: (label: string, t: ReturnType<typeof groupTotal>) => string) =>
+    [...orderedRows(d.lines.filter((l) => l.code), (l) => l.code, B).map((r) =>
+      r.kind === 'matiere' ? line(r.row)
+        : r.kind === 'groupe' ? `<tr class="grp"><td colspan="${n}">${esc(r.nom ?? (B.autres || T.t('autres')))}</td></tr>`
+          : `<tr class="tot">${total(T.t('total', { g: r.nom ?? (B.autres || T.t('autres')) }), groupTotal(r.rows))}</tr>`),
+    ...d.lines.filter((l) => !l.code).map(line)].join('');
 
   if (tpl === 'classique') {
     // En-tête officiel choisi par l'école pour ce cursus (pays, devise) ; une ligne vide est omise
     const pays = (d.sc.entetePays ?? 'République de Côte d’Ivoire').trim(), devise = (d.sc.enteteDevise ?? 'Union – Discipline – Travail').trim();
-    const head = [esc(pays), devise ? `<i>${esc(devise)}</i>` : '', esc(T.t('year', { y: d.sc.year }))].filter(Boolean).join('<br>');
-    const rows = d.lines.map((l) => `<tr><td>${esc(l.name)}<div class="mu" style="font-size:10.5px">${esc(l.teacher)}</div></td><td class="c">${l.coef}</td><td class="num">${T.num(l.mc)}</td><td class="num">${T.num(l.compo)}</td><td class="num"><b>${T.num(l.moy)}</b></td><td class="num">${l.moy === null ? '—' : T.num(l.moy * l.coef, 1)}</td><td class="c">${esc(T.rang(l.rang))}</td><td class="num mu">${T.num(l.cm)}</td><td>${esc(l.app)}</td></tr>`).join('');
-    const th = T.h.map((h, i) => `<th${i === 0 ? ' style="text-align:start"' : i === 8 ? ' style="text-align:start"' : ''}>${esc(h)}</th>`).join('');
+    const head2 = [esc(B.ligne_entete), esc(pays), devise ? `<i>${esc(devise)}</i>` : '', esc(T.t('year', { y: d.sc.year }))].filter(Boolean).join('<br>');
+    const vis = COLONNES.filter(on);
+    const cell = (k: Colonne, html: string) => (on(k) ? html : '');
+    const line = (l: Line) => `<tr>${cell('matiere', `<td>${esc(l.name)}${B.enseignant ? `<div class="mu" style="font-size:10.5px">${esc(l.teacher)}</div>` : ''}</td>`)}${cell('coef', `<td class="c">${l.coef}</td>`)}${cell('mc', `<td class="num">${T.num(l.mc)}</td>`)}${cell('compo', `<td class="num">${T.num(l.compo)}</td>`)}${cell('moy', `<td class="num"><b>${T.num(l.moy)}</b></td>`)}${cell('points', `<td class="num">${l.moy === null ? '—' : T.num(l.moy * l.coef, 1)}</td>`)}${cell('rang', `<td class="c">${esc(T.rang(l.rang))}</td>`)}${cell('cmoy', `<td class="num mu">${T.num(l.cm)}</td>`)}${cell('appr', `<td>${esc(l.app)}</td>`)}</tr>`;
+    const total = (label: string, t: ReturnType<typeof groupTotal>) => vis.map((k) =>
+      k === 'matiere' ? `<td><b>${esc(label)}</b></td>` : k === 'coef' ? `<td class="c"><b>${t.coef}</b></td>` : k === 'moy' ? `<td class="num"><b>${T.num(t.moy)}</b></td>`
+        : k === 'points' ? `<td class="num"><b>${t.points === null ? '—' : T.num(t.points, 1)}</b></td>` : '<td></td>').join('');
+    const rows = tableRows(vis.length, line, total);
+    const th = COLONNES.map((k, i) => on(k) ? `<th${i === 0 ? ' style="text-align:start"' : i === 8 ? ' style="text-align:start"' : ''}>${head(k, T.h[i])}</th>` : '').join('');
     const sexe = T.t(d.st.sexe === 'F' ? 'F' : 'M');
-    return `<div class="bl bl-classique"><div class="head"><div>${d.sc.logo ? `<img src="${d.sc.logo}" alt="" style="height:54px;float:${T.rtl ? 'right' : 'left'};margin-${T.rtl ? 'left' : 'right'}:10px">` : ''}<b>${esc(d.school)}</b><br>${esc(d.sc.address)}<br>${esc(d.sc.phone)}</div><div class="r">${head}</div></div>
-<h1>${esc(T.t('title', { t: fr ? d.term.toUpperCase() : d.term }))}${prov}</h1>
+    const cls = B.blocs.stats ? esc(T.t('cls', { a: T.num(d.stats?.avg ?? null), b: T.num(d.stats?.max ?? null), c: T.num(d.stats?.min ?? null) })).replace(' · max', '<br>max') : '';
+    const headHtml = ban || `<div class="head"><div>${d.sc.logo ? `<img src="${d.sc.logo}" alt="" style="height:54px;float:${T.rtl ? 'right' : 'left'};margin-${T.rtl ? 'left' : 'right'}:10px">` : ''}<b>${esc(d.school)}</b><br>${esc(d.sc.address)}<br>${esc(d.sc.phone)}</div><div class="r">${head2}</div></div>`;
+    return `<div class="bl bl-classique${extraCls}">${wm}${headHtml}
+<h1>${esc(titre || T.t('title', { t: fr ? d.term.toUpperCase() : d.term }))}${prov}</h1>
 <div class="id"><div><b>${id}</b></div><div>${esc(T.t('matricule', { m: d.st.matricule }))}</div><div>${esc(T.t('classe', { c: d.cl.name, n: d.eff }))}</div><div>${esc(born)}</div><div>${esc(T.t('lieuSeul', { l: d.st.lieu }))}</div><div>${esc(T.t('sexe', { s: sexe }))}</div></div>
 <table><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table>
-<div class="sum"><div>${esc(T.t('moygen'))}<b>${T.num(d.moy)} / 20</b></div><div>${esc(T.t('rang'))}<b>${rang}</b></div><div>${esc(T.t('mention'))}<b style="font-size:14px">${esc(d.ment)}</b></div><div>${esc(T.t('cls', { a: T.num(d.stats?.avg ?? null), b: T.num(d.stats?.max ?? null), c: T.num(d.stats?.min ?? null) })).replace(' · max', '<br>max')}</div></div>
-<div class="box"><b>${esc(T.t('assid'))}</b>${esc(absTxt)}</div>${conseilBox(T.t('conseil'))}${an}${dec}${sign}${foot}</div>`;
+<div class="sum"><div>${esc(T.t('moygen'))}<b>${T.num(d.moy)} / 20</b></div><div>${esc(T.t('rang'))}<b>${rang}</b></div><div>${esc(T.t('mention'))}<b style="font-size:14px">${esc(d.ment)}</b></div><div>${cls}</div></div>
+${assid ? `<div class="box"><b>${esc(T.t('assid'))}</b>${esc(absTxt)}</div>` : ''}${conseilBox(T.t('conseil'))}${an}${dec}${sign}${foot}</div>`;
   }
 
   if (tpl === 'moderne') {
-    const rows = d.lines.map((l) => {
+    const n = 3 + (on('rang') ? 1 : 0) + (on('appr') ? 1 : 0);
+    const line = (l: Line) => {
       const w = l.moy === null ? 0 : (l.moy / 20) * 100, m = l.cm === null ? 0 : (l.cm / 20) * 100;
-      return `<tr><td><b>${esc(l.name)}</b><div class="mu" style="font-size:10.5px">${esc(l.teacher)} · ${esc(T.t('coef', { c: l.coef }))}</div></td><td class="num"><b>${T.num(l.moy)}</b></td><td style="width:26%"><span class="bar"><i style="width:${w}%"></i><b style="left:${m}%"></b></span></td><td class="c">${esc(T.rang(l.rang))}</td><td>${esc(l.app)}</td></tr>`;
-    }).join('');
-    return `<div class="bl bl-moderne"><div class="band"><div><h1>${esc(d.school)}</h1><div class="mu">${esc(T.t('band', { t: fr ? d.term.toLowerCase() : d.term }))} · ${esc(T.t('bandYear', { y: d.sc.year }))}${prov}</div></div><div class="mu" style="text-align:${T.rtl ? 'left' : 'right'}">${esc(d.sc.address)}<br>${esc(d.sc.phone)}</div></div>
-<div class="who"><div><h2>${id}</h2><div class="mu">${esc(d.cl.name)} · ${esc(fr ? `matricule ${d.st.matricule}` : T.t('matricule', { m: d.st.matricule }))} · ${esc(fr ? `né(e) le ${dateFr(d.st.naissance)}` : born)}</div></div><div class="mu">${esc(absTxt)}</div></div>
-<div class="tiles"><div class="tile"><b>${T.num(d.moy)}</b><span>${esc(T.t('moygen'))} /20</span></div><div class="tile"><b>${rang}</b><span>${esc(T.t('rangClasse'))}</span></div><div class="tile"><b style="font-size:16px;padding:3px 0">${esc(d.ment)}</b><span>${esc(T.t('mention'))}</span></div><div class="tile"><b>${T.num(d.stats?.avg ?? null)}</b><span>${esc(T.t('moyClasse'))}</span></div></div>
-<table><thead><tr><th>${esc(T.t('matiere'))}</th><th class="num">${esc(T.t('moy'))}</th><th>${esc(T.t('vous'))}</th><th class="c">${esc(T.t('rang'))}</th><th>${esc(T.h[8])}</th></tr></thead><tbody>${rows}</tbody></table>
+      const cf = esc(T.t('coef', { c: l.coef }));
+      const sub = B.enseignant && on('coef') ? `${esc(l.teacher)} · ${cf}` : B.enseignant ? esc(l.teacher) : on('coef') ? cf : '';
+      return `<tr><td><b>${esc(l.name)}</b>${sub ? `<div class="mu" style="font-size:10.5px">${sub}</div>` : ''}</td><td class="num"><b>${T.num(l.moy)}</b></td><td style="width:26%"><span class="bar"><i style="width:${w}%"></i><b style="left:${m}%"></b></span></td>${on('rang') ? `<td class="c">${esc(T.rang(l.rang))}</td>` : ''}${on('appr') ? `<td>${esc(l.app)}</td>` : ''}</tr>`;
+    };
+    const total = (label: string, t: ReturnType<typeof groupTotal>) => `<td><b>${esc(label)}</b></td><td class="num"><b>${T.num(t.moy)}</b></td>${'<td></td>'.repeat(n - 2)}`;
+    const rows = tableRows(n, line, total);
+    const tiles = `<div class="tile"><b>${T.num(d.moy)}</b><span>${esc(T.t('moygen'))} /20</span></div><div class="tile"><b>${rang}</b><span>${esc(T.t('rangClasse'))}</span></div><div class="tile"><b style="font-size:16px;padding:3px 0">${esc(d.ment)}</b><span>${esc(T.t('mention'))}</span></div>${B.blocs.stats ? `<div class="tile"><b>${T.num(d.stats?.avg ?? null)}</b><span>${esc(T.t('moyClasse'))}</span></div>` : ''}`;
+    const bandTitle = esc(titre || T.t('band', { t: fr ? d.term.toLowerCase() : d.term }));
+    const top = ban ? `${ban}<h1 class="ttl">${bandTitle} · ${esc(T.t('bandYear', { y: d.sc.year }))}${prov}</h1>`
+      : `<div class="band"><div><h1>${esc(d.school)}</h1><div class="mu">${bandTitle} · ${esc(T.t('bandYear', { y: d.sc.year }))}${prov}</div></div><div class="mu" style="text-align:${T.rtl ? 'left' : 'right'}">${esc(d.sc.address)}<br>${esc(d.sc.phone)}</div></div>`;
+    return `<div class="bl bl-moderne${extraCls}">${wm}${top}
+<div class="who"><div><h2>${id}</h2><div class="mu">${esc(d.cl.name)} · ${esc(fr ? `matricule ${d.st.matricule}` : T.t('matricule', { m: d.st.matricule }))} · ${esc(fr ? `né(e) le ${dateFr(d.st.naissance)}` : born)}</div></div><div class="mu">${esc(assid)}</div></div>
+<div class="tiles">${tiles}</div>
+<table><thead><tr><th>${head('matiere', T.t('matiere'))}</th><th class="num">${head('moy', T.t('moy'))}</th><th>${esc(T.t('vous'))}</th>${on('rang') ? `<th class="c">${head('rang', T.t('rang'))}</th>` : ''}${on('appr') ? `<th>${head('appr', T.h[8])}</th>` : ''}</tr></thead><tbody>${rows}</tbody></table>
 ${conseilBox(T.t('conseilCourt'))}${an}${dec}${sign}${foot}</div>`;
   }
 
-  const rows = d.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="c">${l.coef}</td><td class="num"><b>${T.num(l.moy)}</b></td><td class="c">${esc(T.rang(l.rang))}</td><td>${esc(l.app)}</td></tr>`).join('');
-  return `<div class="bl bl-compact"><div class="head"><h1>${esc(d.school)} · ${esc(fr ? `Bulletin ${d.term.toLowerCase()}` : T.t('band', { t: d.term }))}${prov}</h1><span class="mu">${esc(d.sc.year)}</span></div>
+  const n = 2 + (on('coef') ? 1 : 0) + (on('rang') ? 1 : 0) + (on('appr') ? 1 : 0);
+  const line = (l: Line) => `<tr><td>${esc(l.name)}</td>${on('coef') ? `<td class="c">${l.coef}</td>` : ''}<td class="num"><b>${T.num(l.moy)}</b></td>${on('rang') ? `<td class="c">${esc(T.rang(l.rang))}</td>` : ''}${on('appr') ? `<td>${esc(l.app)}</td>` : ''}</tr>`;
+  const total = (label: string, t: ReturnType<typeof groupTotal>) => `<td><b>${esc(label)}</b></td>${on('coef') ? `<td class="c"><b>${t.coef}</b></td>` : ''}<td class="num"><b>${T.num(t.moy)}</b></td>${'<td></td>'.repeat(n - 2 - (on('coef') ? 1 : 0))}`;
+  const rows = tableRows(n, line, total);
+  const sums = `<span>${esc(T.t('moyenne'))} : ${T.num(d.moy)}/20</span><span>${esc(T.t('rang'))} : ${rang}</span><span>${esc(d.ment)}</span>`
+    + (B.blocs.stats ? `<span>${esc(T.t('classeCourt'))} : ${T.num(d.stats?.avg ?? null)}</span>` : '') + (assid ? `<span>${esc(assid)}</span>` : '');
+  return `<div class="bl bl-compact${extraCls}">${wm}${ban}<div class="head"><h1>${esc(d.school)} · ${esc(titre || (fr ? `Bulletin ${d.term.toLowerCase()}` : T.t('band', { t: d.term })))}${prov}</h1><span class="mu">${esc(d.sc.year)}</span></div>
 <div class="id"><b>${id}</b><span>${esc(d.cl.name)}</span><span>${esc(d.st.matricule)}</span><span>${esc(born)}</span></div>
-<table><thead><tr><th>${esc(T.t('matiere'))}</th><th class="c">${esc(T.h[1])}</th><th class="num">${esc(T.t('moy'))}</th><th class="c">${esc(T.t('rang'))}</th><th>${esc(T.h[8])}</th></tr></thead><tbody>${rows}</tbody></table>
-<div class="sumline"><span>${esc(T.t('moyenne'))} : ${T.num(d.moy)}/20</span><span>${esc(T.t('rang'))} : ${rang}</span><span>${esc(d.ment)}</span><span>${esc(T.t('classeCourt'))} : ${T.num(d.stats?.avg ?? null)}</span><span>${esc(absTxt)}</span></div>
-${conseilBox(T.t('conseilCourt'), ' style="margin-top:6px"')}${an}${dec}${sign}</div>`;
+<table><thead><tr><th>${head('matiere', T.t('matiere'))}</th>${on('coef') ? `<th class="c">${head('coef', T.h[1])}</th>` : ''}<th class="num">${head('moy', T.t('moy'))}</th>${on('rang') ? `<th class="c">${head('rang', T.t('rang'))}</th>` : ''}${on('appr') ? `<th>${head('appr', T.h[8])}</th>` : ''}</tr></thead><tbody>${rows}</tbody></table>
+<div class="sumline">${sums}</div>
+${conseilBox(T.t('conseilCourt'), ' style="margin-top:6px"')}${an}${dec}${sign}${pied}</div>`;
 }
 
 export function fullHtml(title: string, bodies: string[], hue: number): string {

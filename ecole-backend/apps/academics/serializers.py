@@ -159,17 +159,28 @@ class AssignmentSerializer(serializers.ModelSerializer):
 
 class SettingsSerializer(serializers.ModelSerializer):
     director_name = serializers.SerializerMethodField()   # nom imprimé sur les bulletins (Paramètres, sinon compte de direction)
+    bulletin_images_set = serializers.SerializerMethodField()   # images du bulletin présentes (elles se lisent à part : settings/bulletin-images/)
+    modele_sur_mesure = serializers.CharField(read_only=True)   # attribué par la plateforme seulement
+    modele_sur_mesure_nom = serializers.SerializerMethodField()
     seuils = serializers.ListField(child=serializers.DecimalField(max_digits=4, decimal_places=2, min_value=0, max_value=20),
                                    min_length=4, max_length=4, required=False)
 
     class Meta:
         model = SchoolSettings
-        fields = ["name", "address", "phone", "email", "director", "director_name", "hue", "template", "entete_pays", "entete_devise", "compo_weight", "remise_fratrie", "seuils", "logo",
+        fields = ["name", "address", "phone", "email", "director", "director_name", "hue", "template", "entete_pays", "entete_devise", "bulletin", "bulletin_images_set", "modele_sur_mesure", "modele_sur_mesure_nom", "compo_weight", "remise_fratrie", "seuils", "logo",
                   "passage_admission", "passage_redoublement", "passage_exclusion", "passage_niveaux",
                   "conduite_max", "conduite_in_average", "conduite_coef", "absence_tranche", "absence_points", "justif_delai", "conduite_baremes", "eleve_voit_cahier", "devoirs_actifs", "bulletin_blocage"]
 
     def get_director_name(self, obj) -> str:
         return obj.director_name()
+
+    def get_modele_sur_mesure_nom(self, obj) -> str:
+        from apps.grades import modeles_sur_mesure
+        m = modeles_sur_mesure.get(obj.modele_sur_mesure)
+        return m.nom if m else ""
+
+    def get_bulletin_images_set(self, obj) -> list[str]:
+        return sorted(k for k, v in (obj.bulletin_images or {}).items() if v)
 
     def validate_logo(self, v):
         if v and not re.fullmatch(r"data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+", v):
@@ -177,6 +188,13 @@ class SettingsSerializer(serializers.ModelSerializer):
         if len(v) > 400_000:
             raise serializers.ValidationError("Le logo est trop lourd (400 Ko au maximum).")
         return v
+
+    def validate_bulletin(self, v):
+        from apps.grades import bulletin_config
+        try:   # matières du cursus en cours, désignées par leur code
+            return bulletin_config.validate(v, set(Subject.objects.values_list("code", flat=True)))
+        except ValueError as e:
+            raise serializers.ValidationError(str(e)) from None
 
     def validate_compo_weight(self, v):
         if not 0 <= v <= 1:

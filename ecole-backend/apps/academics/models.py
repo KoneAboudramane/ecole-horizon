@@ -314,6 +314,12 @@ class SchoolSettings(TenantModel):
     # En-tête officiel du bulletin (modèle classique) : pays et devise, modifiables par l'école ; vide = ligne omise
     entete_pays = models.CharField("en-tête du bulletin : pays", max_length=80, blank=True, default="République de Côte d’Ivoire")
     entete_devise = models.CharField("en-tête du bulletin : devise", max_length=80, blank=True, default="Union – Discipline – Travail")
+    # Présentation du bulletin (groupes de matières, colonnes, blocs, titres) : voir apps.grades.bulletin_config ; vide = bulletin habituel
+    bulletin = models.JSONField("présentation du bulletin", default=dict, blank=True)
+    # Images du bulletin (bannière, filigrane, signature, tampon) : voir apps.grades.bulletin_images ; lues à part (poids)
+    bulletin_images = models.JSONField("images du bulletin", default=dict, blank=True)
+    # Modèle de bulletin programmé sur mesure (apps.grades.modeles_sur_mesure), attribué par la plateforme ; vide = modèles habituels
+    modele_sur_mesure = models.CharField("modèle de bulletin sur mesure", max_length=40, blank=True, default="")
     compo_weight = models.DecimalField("poids de la composition", max_digits=3, decimal_places=2, default=0.5)
     seuil_tb = models.DecimalField(max_digits=4, decimal_places=2, default=16)
     seuil_b = models.DecimalField(max_digits=4, decimal_places=2, default=14)

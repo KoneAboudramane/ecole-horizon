@@ -31,7 +31,7 @@ export interface ApiSettings {
   name: string; address: string; phone: string; email: string; director: string; director_name?: string; hue: number; template: SchoolSettings['template'];
   compo_weight: number; remise_fratrie: number; seuils: number[]; logo?: string;
   passage_admission?: number; passage_redoublement?: number; passage_exclusion?: number | null; passage_niveaux?: Record<string, { admission: number; redoublement: number; exclusion: number | null }>;
-  conduite_max?: string | number; conduite_in_average?: boolean; conduite_coef?: string | number; absence_tranche?: number; absence_points?: string | number; justif_delai?: number; conduite_baremes?: Record<string, number>; eleve_voit_cahier?: boolean; entete_pays?: string; entete_devise?: string; bulletin_blocage?: 'aucun' | 'retard' | 'total'; devoirs_actifs?: boolean;
+  conduite_max?: string | number; conduite_in_average?: boolean; conduite_coef?: string | number; absence_tranche?: number; absence_points?: string | number; justif_delai?: number; conduite_baremes?: Record<string, number>; eleve_voit_cahier?: boolean; entete_pays?: string; entete_devise?: string; bulletin?: unknown; bulletin_images_set?: string[]; modele_sur_mesure?: string; modele_sur_mesure_nom?: string; bulletin_blocage?: 'aucun' | 'retard' | 'total'; devoirs_actifs?: boolean;
 }
 
 const s = (n: number | string) => String(n);
@@ -78,7 +78,7 @@ export const mapSettings = (c: ApiSettings, year: string, prev?: SchoolSettings)
   compoWeight: c.compo_weight, seuils: c.seuils as SchoolSettings['seuils'], remiseFratrie: c.remise_fratrie,
   passageAdmission: c.passage_admission ?? 10, passageRedoublement: c.passage_redoublement ?? 8, passageExclusion: c.passage_exclusion ?? null, passageNiveaux: c.passage_niveaux ?? {},
   conduiteMax: Number(c.conduite_max ?? 20), conduiteInAverage: c.conduite_in_average ?? true, conduiteCoef: Number(c.conduite_coef ?? 1),
-  entetePays: c.entete_pays ?? 'République de Côte d’Ivoire', enteteDevise: c.entete_devise ?? 'Union – Discipline – Travail', bulletinBlocage: c.bulletin_blocage ?? 'retard', eleveVoitCahier: !!c.eleve_voit_cahier, devoirsActifs: !!c.devoirs_actifs, absenceTranche: c.absence_tranche ?? 3, absencePoints: Number(c.absence_points ?? 1), justifDelai: c.justif_delai ?? 0, conduiteBaremes: c.conduite_baremes ?? {},
+  entetePays: c.entete_pays ?? 'République de Côte d’Ivoire', enteteDevise: c.entete_devise ?? 'Union – Discipline – Travail', bulletin: c.bulletin ?? {}, bulletinImagesSet: c.bulletin_images_set ?? [], modeleSurMesure: c.modele_sur_mesure ?? '', modeleSurMesureNom: c.modele_sur_mesure_nom ?? '', bulletinBlocage: c.bulletin_blocage ?? 'retard', eleveVoitCahier: !!c.eleve_voit_cahier, devoirsActifs: !!c.devoirs_actifs, absenceTranche: c.absence_tranche ?? 3, absencePoints: Number(c.absence_points ?? 1), justifDelai: c.justif_delai ?? 0, conduiteBaremes: c.conduite_baremes ?? {},
 });
 export const settingsPatch = (p: Partial<SchoolSettings>): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
@@ -98,6 +98,7 @@ export const settingsPatch = (p: Partial<SchoolSettings>): Record<string, unknow
   if ('eleveVoitCahier' in p) out['eleve_voit_cahier'] = !!p.eleveVoitCahier;
   if ('entetePays' in p) out['entete_pays'] = p.entetePays ?? '';
   if ('enteteDevise' in p) out['entete_devise'] = p.enteteDevise ?? '';
+  if ('bulletin' in p) out['bulletin'] = p.bulletin ?? {};
   if ('bulletinBlocage' in p) out['bulletin_blocage'] = p.bulletinBlocage;
   if ('devoirsActifs' in p) out['devoirs_actifs'] = !!p.devoirsActifs;
   if ('conduiteBaremes' in p) out['conduite_baremes'] = p.conduiteBaremes ?? {};

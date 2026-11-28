@@ -31,6 +31,12 @@ export interface RolloverPlan {
 export interface ArchiveRow { student: number; name: string; matricule: string; class: number; class_name: string; annual_avg: number | null; decision: string | null; sortie: string; }
 /** Bulletin de l'année remis à la famille ? (`amount` : reste dû qui le bloque, selon le réglage de l'école). */
 export interface BulletinAccess { mode: 'aucun' | 'retard' | 'total'; amount: number; locked: boolean; derogation: { note: string; by: string; date: string } | null; }
+/** Demande de bulletin personnalisé : modèle envoyé par l'école, présentation proposée par la plateforme. */
+export interface BulletinRequest {
+  id: number; statut: 'envoyee' | 'en_cours' | 'prete' | 'a_corriger' | 'validee' | 'annulee'; statut_label: string; remarque: string;
+  fichier_nom: string; fichier_type: string; proposition: unknown; message: string; correction: string; sur_mesure: boolean;
+  cursus: number | null; cursus_nom: string; cree: string; maj: string; par: string;
+}
 export interface ArchiveData { years: string[]; year: string | null; terms: { code: string; label: string }[]; rows: ArchiveRow[]; }
 export interface VitrinePhoto { id: string; url: string; caption: string; }
 export interface Accueil {
@@ -324,6 +330,8 @@ export class Store {
   }
   /** Mode serveur : moyennes et rangs viennent du serveur (lui seul voit toute la classe) ; sinon calcul local. */
   readonly serverStats = signal<{ pub: Map<string, ClassStats>; all: Map<string, ClassStats> } | null>(null);
+  /** Images du bulletin (bannière, filigrane, signature, tampon) : chargées à la demande, null tant qu’elles ne le sont pas. */
+  readonly bulletinImages = signal<Record<string, string> | null>(null);
   private readonly annual = signal<Map<string, { value: number | null; terms: number }>>(new Map());
   private termPk = new Map<TermId, number>();
   readonly statsAll = computed(() => (this.apiMode() ? this.serverStats()?.all ?? new Map<string, ClassStats>() : this.compute(false)));
@@ -583,6 +591,56 @@ export class Store {
       return true;
     } catch (e) { this.toast(this.fail(e).error, 'err'); return false; }
   }
+  /** Charge les images du bulletin une fois (mode serveur) ; sans serveur, elles ne vivent que dans cette session. */
+  private imagesLoading = false;
+  async loadBulletinImages(): Promise<void> {
+    if (this.bulletinImages() !== null || this.imagesLoading) return;
+    if (!this.apiMode()) { this.bulletinImages.set({}); return; }
+    this.imagesLoading = true;
+    try { this.bulletinImages.set(await this.api.get<Record<string, string>>('settings/bulletin-images/')); } catch { this.bulletinImages.set({}); } finally { this.imagesLoading = false; }
+  }
+  /** Ajoute (data URL) ou retire ('') une image du bulletin ; enregistrée tout de suite. */
+  async setBulletinImage(key: string, dataUrl: string): Promise<{ ok: boolean; error?: string }> {
+    const apply = (imgs: Record<string, string>) => {
+      this.bulletinImages.set(imgs);
+      this.school.update((x) => ({ ...x, bulletinImagesSet: Object.keys(imgs).filter((k) => imgs[k]).sort() }));
+    };
+    if (!this.apiMode()) {
+      const imgs = { ...(this.bulletinImages() ?? {}) };
+      if (dataUrl) imgs[key] = dataUrl; else delete imgs[key];
+      apply(imgs); return { ok: true };
+    }
+    try { apply(await this.api.patch<Record<string, string>>('settings/bulletin-images/', { [key]: dataUrl })); return { ok: true }; } catch (e) { return this.fail(e); }
+  }
+  /** Demandes de bulletin personnalisé envoyées à la plateforme (mode serveur seulement). */
+  async bulletinRequests(): Promise<BulletinRequest[]> {
+    if (!this.apiMode()) return [];
+    try { return await this.api.get<BulletinRequest[]>('bulletin-demandes/'); } catch { return []; }
+  }
+  async sendBulletinRequest(file: File, remarque: string): Promise<{ ok: boolean; error?: string }> {
+    const fd = new FormData();
+    fd.append('fichier', file); fd.append('remarque', remarque);
+    try { await this.api.post('bulletin-demandes/', fd); return { ok: true }; } catch (e) { return this.fail(e); }
+  }
+  /** `annuler`, `valider` (la présentation proposée s'applique aux bulletins) ou `corriger` (avec un commentaire). */
+  async bulletinRequestAction(id: number, action: 'annuler' | 'valider' | 'corriger', correction = ''): Promise<{ ok: boolean; error?: string }> {
+    try {
+      await this.api.post(`bulletin-demandes/${id}/${action}/`, action === 'corriger' ? { correction } : {});
+      if (action === 'valider') this.school.set(mapSettings(await this.api.get<ApiSettings>('settings/'), this.school().year, this.school()));
+      return { ok: true };
+    } catch (e) { return this.fail(e); }
+  }
+  /** Ouvre le modèle envoyé à la plateforme. */
+  async openBulletinRequestFile(r: BulletinRequest): Promise<void> {
+    try { this.saveBlob(r.fichier_nom, await this.api.blob(`bulletin-demandes/${r.id}/fichier/`)); } catch (e) { this.toast(this.fail(e).error, 'err'); }
+  }
+  /** PDF d'essai d'une présentation du bulletin pas encore enregistrée (rien n'est modifié sur le serveur). */
+  async bulletinTrialPdf(studentId: string, template: string, bulletin: unknown, filename: string): Promise<boolean> {
+    try {
+      this.saveBlob(filename, await this.api.blob(`students/${studentId}/bulletin-essai.pdf?term=${this.termId()}`, true, { bulletin, template }));
+      return true;
+    } catch (e) { this.toast(this.fail(e).error, 'err'); return false; }
+  }
   /** Le bulletin de l'année est-il remis à la famille de l'élève (impayé, dérogation de la direction) ? */
   async bulletinAccess(studentId: string): Promise<BulletinAccess | null> {
     try { return await this.api.get<BulletinAccess>(`students/${studentId}/bulletin-access/`); } catch { return null; }
@@ -627,6 +685,7 @@ export class Store {
     this.tarifs.set({}); this.feeDates.set(NO_DATES); this.tranches.set(DEFAULT_TRANCHES);
     this.log.set([]); this.announcements.set([]); this.incidents.set([]); this.decisions.set([]);
     this.serverStats.set(null); this.annual.set(new Map()); this.termPk = new Map();
+    this.bulletinImages.set(null);
   }
   private async optional<T>(path: string, fallback: T): Promise<T> {
     try { return await this.api.all<T extends (infer E)[] ? E : never>(path) as T; } catch (e) {

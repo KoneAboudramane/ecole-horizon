@@ -25,6 +25,7 @@ export class BulletinView {
   studentId = input.required<string>();
   tpl = input.required<TemplateId>();
   published = input(true);
+  config = input<unknown>(undefined); // présentation à essayer (Paramètres) ; absente : celle de l'école
   // Bulletin de la dernière période en mode serveur : le bilan annuel vient du serveur (lui seul connaît toutes les périodes de la classe)
   private annual = signal<AnnualSummary | null>(null);
   private loadAnnual = effect(() => {
@@ -32,10 +33,12 @@ export class BulletinView {
     this.annual.set(null);
     if (id && last && this.s.apiMode()) void this.s.bulletinAnnual(id, pub).then((a) => { if (this.studentId() === id && this.s.termId() === term) this.annual.set(a); });
   });
+  // Images du bulletin (bannière, filigrane…) : chargées une fois, seulement si l'école en a
+  private loadImages = effect(() => { if (this.s.school().bulletinImagesSet?.length) void this.s.loadBulletinImages(); });
   html = computed(() => {
     // Toutes les valeurs sont échappées dans bulletinHtml
-    this.s.termId(); this.s.apprec(); this.s.conseil(); this.s.school(); this.s.grades(); this.s.evals(); this.s.absences(); this.s.decisions();
-    return this.san.bypassSecurityTrustHtml(bulletinHtml(this.s, this.studentId(), this.tpl(), this.published(), this.s.apiMode() ? this.annual() : undefined));
+    this.s.bulletinImages(); this.s.termId(); this.s.apprec(); this.s.conseil(); this.s.school(); this.s.grades(); this.s.evals(); this.s.absences(); this.s.decisions();
+    return this.san.bypassSecurityTrustHtml(bulletinHtml(this.s, this.studentId(), this.tpl(), this.published(), this.s.apiMode() ? this.annual() : undefined, this.config()));
   });
 }
 
@@ -120,6 +123,7 @@ export class BulletinView {
           }
         }
         @if (staff() && sid()) { <span class="tiny muted">Appréciation : @if (s.can('conseil')) { enregistrée automatiquement quand vous quittez le champ. } @else { rédigée par la direction. }</span> }
+        @if (s.apiMode() && s.school().modeleSurMesure) { <p class="tiny muted">Bulletin programmé sur mesure pour l’école : le PDF téléchargé suit ce modèle ; l’aperçu à l’écran reste indicatif.</p> }
         @if (s.apiMode()) { <p class="tiny muted">Le PDF est produit par le serveur. Un bulletin définitif porte un QR code : en le scannant, on vérifie que le document correspond aux notes enregistrées par l’école.</p> }
         @else { <p class="tiny muted">Le fichier téléchargé s’ouvre dans le navigateur ; le bouton « Imprimer » permet de l’enregistrer en PDF.</p> }
       </div>

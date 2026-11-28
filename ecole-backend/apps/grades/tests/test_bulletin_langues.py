@@ -84,3 +84,29 @@ def test_french_cursus_is_unchanged(school):
     stats = calc.compute_class(school["c"], t, only_published=True)
     pdf = bulletin_pdf.build_bulletins_pdf([Student.objects.get(pk=school["A"].pk)], t, stats, SchoolSettings.load(), only_published=True, tpl="classique", verify_base="http://x/")
     assert pdf.startswith(b"%PDF") and b"NotoNaskhArabic" not in pdf
+
+
+def test_arabic_group_rows_keep_their_name(arabe):
+    """Tableau en miroir : la ligne fusionnée d'un groupe garde son nom dans la case visible (la première)."""
+    import arabic_reshaper
+    from bidi.algorithm import get_display
+    from reportlab.platypus import Table
+    rows_seen = []
+    real = Table.__init__
+
+    def spy(self, data, *a, **kw):
+        rows_seen.extend(data)
+        real(self, data, *a, **kw)
+
+    with cursus_context(arabe["cursus"]):
+        cfg = SchoolSettings.load()
+        cfg.bulletin = {"groupes": [{"nom": "المواد الدينية", "matieres": ["qr"]}]}
+        stats = calc.compute_class(arabe["class"], arabe["term"], only_published=True)
+        Table.__init__ = spy
+        try:
+            bulletin_pdf.build_bulletins_pdf([arabe["student"]], arabe["term"], stats, cfg, only_published=True, tpl="classique", verify_base="http://x/")
+        finally:
+            Table.__init__ = real
+    name = get_display(arabic_reshaper.reshape("المواد الدينية"))
+    grp = [r for r in rows_seen if isinstance(r, list) and any(name in str(getattr(c, "text", "")) for c in r) and not any("مجموع" in get_display(str(getattr(c, "text", ""))) for c in r)]
+    assert grp and name in grp[0][0].text and all(c == "" for c in grp[0][1:])

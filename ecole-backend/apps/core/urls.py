@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import accueil, platform, views
+from . import accueil, bulletins_plateforme, platform, views
 
 urlpatterns = [
     path("health/", views.HealthView.as_view(), name="health"),
@@ -25,6 +25,10 @@ urlpatterns = [
     path("plateforme/administrateurs/<int:pk>/retirer-2fa/", platform.PlatformAdminActionView.as_view(action="retirer-2fa")),
     path("plateforme/journal/", platform.PlatformJournalView.as_view()),
     path("plateforme/accueil/", accueil.AccueilView.as_view()),
+    path("plateforme/bulletins/", bulletins_plateforme.PlatformRequestsView.as_view()),
+    path("plateforme/bulletins/<int:pk>/", bulletins_plateforme.PlatformRequestView.as_view()),
+    path("plateforme/bulletins/<int:pk>/fichier/", bulletins_plateforme.PlatformRequestFileView.as_view()),
+    path("plateforme/bulletins/<int:pk>/essai.pdf", bulletins_plateforme.PlatformTrialPdfView.as_view()),
     path("plateforme/demandes/", accueil.DemoRequestsView.as_view()),
     path("plateforme/demandes/<int:pk>/", accueil.DemoRequestView.as_view()),
     path("public/demande-demo/", accueil.PublicDemoRequestView.as_view()),

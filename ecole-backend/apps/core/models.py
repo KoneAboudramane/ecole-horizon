@@ -282,3 +282,34 @@ class VisiteurJour(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["day", "empreinte"], name="one_visitor_per_day")]
+
+
+class DemandeBulletin(models.Model):
+    """Demande de bulletin personnalisé : l'école envoie le modèle qu'elle utilise (photo ou PDF), l'administrateur de la
+    plateforme prépare la présentation correspondante (réglage du bulletin), l'école la valide ou demande une correction.
+    Voir apps.grades.demandes (côté école) et apps.core.bulletins_plateforme (côté plateforme)."""
+
+    STATUTS = [("envoyee", "Envoyée"), ("en_cours", "En cours"), ("prete", "Prête à valider"), ("a_corriger", "Correction demandée"),
+               ("validee", "Validée"), ("annulee", "Annulée")]
+    OUVERTES = ("envoyee", "en_cours", "prete", "a_corriger")
+    etablissement = models.ForeignKey(Etablissement, on_delete=models.CASCADE, related_name="demandes_bulletin")
+    cursus = models.ForeignKey("academics.Cursus", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    statut = models.CharField(max_length=12, choices=STATUTS, default="envoyee")
+    remarque = models.TextField("remarque de l'école", max_length=1000, blank=True)
+    fichier = models.BinaryField("modèle envoyé par l'école", editable=False)
+    fichier_nom = models.CharField(max_length=120)
+    fichier_type = models.CharField(max_length=40)
+    proposition = models.JSONField("présentation proposée", default=dict, blank=True)
+    message = models.TextField("message de la plateforme", max_length=1000, blank=True)
+    correction = models.TextField("correction demandée par l'école", max_length=1000, blank=True)
+    sur_mesure = models.BooleanField("modèle sur mesure nécessaire", default=False)
+    par = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    cree = models.DateTimeField(auto_now_add=True)
+    maj = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-maj"]
+        verbose_name = "demande de bulletin personnalisé"
+
+    def __str__(self):
+        return f"{self.etablissement} · {self.get_statut_display()}"

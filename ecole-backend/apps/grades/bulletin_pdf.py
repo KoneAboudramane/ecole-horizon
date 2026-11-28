@@ -15,7 +15,7 @@ from apps.academics.models import Subject, TeachingAssignment
 from apps.attendance.models import Absence
 from apps.core.pdfutil import hue_color, logo_reader
 
-from . import calc
+from . import bulletin_config, bulletin_images, calc, modeles_sur_mesure
 from .bulletin_i18n import Lang
 from .models import Appreciation, CouncilComment, Decision
 
@@ -92,6 +92,8 @@ def _student_story(student, term, stats, cfg, *, only_published: bool, tpl: str,
     eff = stats["effectif"]
     ment = L.mention(calc.mention(moy, cfg.seuils))
     cl = student.school_class
+    B = bulletin_config.normalize(cfg.bulletin)   # présentation choisie par l'école (vide : bulletin habituel)
+    titre = B["titre"].replace("{periode}", term.label) if B["titre"] else ""
     story = []
 
     # --- en-tête
@@ -102,12 +104,18 @@ def _student_story(student, term, stats, cfg, *, only_published: bool, tpl: str,
     ident = [L.p(school_name, S["bold"], bold=True), L.p(" · ".join(x for x in (cfg.address, cfg.phone) if x), S["small"])]
     # En-tête officiel choisi par l'école pour ce cursus (pays, devise) ; une ligne vide est omise
     pays, devise = cfg.entete_pays.strip(), cfg.entete_devise.strip()
-    right = [L.p(x, S["small"], align="end", italic=x == devise) for x in (pays, devise, L.t("year", y=term.year.label)) if x]
-    head = L.table([[left or "", ident, right]], [18 * mm if left else 0.1, 92 * mm, 80 * mm - (0 if left else 0.1)],
-                   [("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)])
-    if tpl == "moderne":
+    right = [L.p(x, S["small"], align="end", italic=x == devise) for x in (B["ligne_entete"], pays, devise, L.t("year", y=term.year.label)) if x]
+    # Bannière de l'école (image) : elle remplace l'en-tête habituel ; le titre du bulletin reste
+    imgs = cfg.bulletin_images or {}
+    ban = bulletin_images.flowable(imgs.get("banniere"), 190 * mm, 30 * mm)
+    head = None if ban else L.table([[left or "", ident, right]], [18 * mm if left else 0.1, 92 * mm, 80 * mm - (0 if left else 0.1)],
+                                    [("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)])
+    if ban:
+        story += [ban, Spacer(1, 3 * mm)]
+    if tpl == "moderne" and not ban:
         white = ParagraphStyle("w", parent=S["body"], textColor=colors.white)
-        band = L.table([[L.p(school_name, white, size=15, bold=True), L.p(f"{L.t('band', t=term.label.lower() if L.code == 'fr' else term.label)}\n{L.t('band_year', y=term.year.label)}", white, align="end")]],
+        band_t = titre or L.t('band', t=term.label.lower() if L.code == 'fr' else term.label)
+        band = L.table([[L.p(school_name, white, size=15, bold=True), L.p(f"{band_t}\n{L.t('band_year', y=term.year.label)}", white, align="end")]],
                        [110 * mm, 80 * mm],
                        [("BACKGROUND", (0, 0), (-1, -1), accent), ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
                         ("TOPPADDING", (0, 0), (-1, -1), 10), ("BOTTOMPADDING", (0, 0), (-1, -1), 10), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")])
@@ -115,12 +123,13 @@ def _student_story(student, term, stats, cfg, *, only_published: bool, tpl: str,
         if logo:
             story += [head, Spacer(1, 2 * mm)]
     else:
-        story += [head, Spacer(1, 3 * mm)]
+        if not ban:
+            story += [head, Spacer(1, 3 * mm)]
         if tpl == "classique":
             line = Table([[""]], colWidths=[190 * mm], rowHeights=[1])
             line.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.2, colors.black)]))
             story += [line, Spacer(1, 3 * mm)]
-        story += [L.p(L.t("title", t=term.label.upper() if L.code != "ar" else term.label), S["title"], align="center" if tpl == "classique" else None), Spacer(1, 3 * mm)]
+        story += [L.p(titre or L.t("title", t=term.label.upper() if L.code != "ar" else term.label), S["title"], align="center" if tpl == "classique" else None), Spacer(1, 3 * mm)]
 
     # --- identité
     bd = student.naissance.strftime("%d/%m/%Y")
@@ -134,23 +143,55 @@ def _student_story(student, term, stats, cfg, *, only_published: bool, tpl: str,
 
     # --- notes par matière
     appr = dict(Appreciation.objects.filter(student=student, term=term).values_list("subject_id", "text"))
-    widths = [41, 11, 15, 15, 15, 14, 13, 17, 49]
-    rows = [[L.p(h, S["th"], width=w * mm) for h, w in zip(L.L["h"], widths)]]
+    # Colonnes affichées (choix de l'école) : la place des colonnes retirées revient à l'appréciation, sinon à la matière
+    base_w = [41, 11, 15, 15, 15, 14, 13, 17, 49]
+    vis = [i for i, k in enumerate(bulletin_config.COLONNES) if B["colonnes"][k]["on"]]
+    widths = [base_w[i] for i in vis]
+    if sum(base_w) - sum(widths):
+        widths[vis.index(8) if 8 in vis else 0] += sum(base_w) - sum(widths)
+    wa = (widths[vis.index(8)] if 8 in vis else 49) * mm
+    heads = [B["colonnes"][k]["titre"] or L.L["h"][i] for i, k in enumerate(bulletin_config.COLONNES)]
+    rows = [[L.p(heads[i], S["th"], width=w * mm) for i, w in zip(vis, widths)]]
+    extra = []   # styles des lignes de groupe et de total
     name_style = S["bold"] if tpl != "classique" else S["body"]
-    for r in (res["subjects"] if res else []):
+
+    def pick(cells):
+        return [cells[i] for i in vis]
+
+    for kind, r in bulletin_config.ordered_rows(res["subjects"] if res else [], lambda x: subjects[x["subject"]].code, B):
+        n = len(rows)
+        if kind == "groupe":
+            cell = [L.p(r or B["autres"] or L.t("autres"), S["bold"], bold=True)]
+            # ligne fusionnée : le texte doit rester dans la première case, même quand le tableau est mis en miroir (arabe)
+            rows.append([""] * (len(vis) - 1) + cell if L.rtl else cell + [""] * (len(vis) - 1))
+            extra += [("SPAN", (0, n), (-1, n)), ("BACKGROUND", (0, n), (-1, n), colors.HexColor("#e3e8e5"))]
+            continue
+        if kind == "total":
+            nom, grp = r
+            t = bulletin_config.group_total(grp)
+            rows.append(pick([L.p(L.t("total", g=nom or B["autres"] or L.t("autres")), S["bold"], bold=True), L.p(str(t["coef"]), S["ctr"], align="center", bold=True), "", "",
+                              L.p(L.num(t["moy"]), S["numb"], align="end"), L.p(L.num(t["points"], 1), S["num"], align="end", bold=True), "", "", ""]))
+            extra += [("BACKGROUND", (0, n), (-1, n), colors.HexColor("#f3f5f4")), ("LINEABOVE", (0, n), (-1, n), 0.6, colors.HexColor("#888888"))]
+            continue
         sb = subjects[r["subject"]]
         pts = None if r["moy"] is None else r["moy"] * r["coef"]
-        rows.append([[L.p(sb.name, name_style), L.p(teachers.get(r["subject"], ""), S["small"])] if tpl != "compact" else L.p(sb.name, S["body"]),
-                     L.p(str(r["coef"]), S["ctr"], align="center"), L.p(L.num(r["mc"]), S["num"], align="end"), L.p(L.num(r["compo"]), S["num"], align="end"),
-                     L.p(L.num(r["moy"]), S["numb"], align="end"), L.p(L.num(pts, 1), S["num"], align="end"), L.p(L.rang(r["rang"]), S["ctr"], align="center"),
-                     L.p(L.num(r["class_moy"]), S["num"], align="end"), L.p(appr.get(r["subject"]) or "—", S["small"], width=widths[-1] * mm)])
+        if tpl == "compact":
+            name = L.p(sb.name, S["body"])
+        elif B["enseignant"]:
+            name = [L.p(sb.name, name_style), L.p(teachers.get(r["subject"], ""), S["small"])]
+        else:
+            name = L.p(sb.name, name_style)
+        rows.append(pick([name,
+                          L.p(str(r["coef"]), S["ctr"], align="center"), L.p(L.num(r["mc"]), S["num"], align="end"), L.p(L.num(r["compo"]), S["num"], align="end"),
+                          L.p(L.num(r["moy"]), S["numb"], align="end"), L.p(L.num(pts, 1), S["num"], align="end"), L.p(L.rang(r["rang"]), S["ctr"], align="center"),
+                          L.p(L.num(r["class_moy"]), S["num"], align="end"), L.p(appr.get(r["subject"]) or "—", S["small"], width=wa)]))
     cd = res.get("conduite") if res else None
     if cd:
         cpts = cd["note"] * cd["coef"] if cd["in_average"] else None
-        rows.append([L.p(L.t("conduite"), name_style), L.p(str(cd["coef"]) if cd["in_average"] else "—", S["ctr"], align="center"),
-                     L.p("—", S["num"], align="end"), L.p("—", S["num"], align="end"), L.p(L.num(cd["note"]), S["numb"], align="end"), L.p(L.num(cpts, 1), S["num"], align="end"),
-                     L.p("—", S["ctr"], align="center"), L.p("—", S["num"], align="end"),
-                     L.p(L.t("sur", m=L.num(cd["max"])) + ("" if cd["in_average"] else L.t("hors")), S["small"], width=widths[-1] * mm)])
+        rows.append(pick([L.p(L.t("conduite"), name_style), L.p(str(cd["coef"]) if cd["in_average"] else "—", S["ctr"], align="center"),
+                          L.p("—", S["num"], align="end"), L.p("—", S["num"], align="end"), L.p(L.num(cd["note"]), S["numb"], align="end"), L.p(L.num(cpts, 1), S["num"], align="end"),
+                          L.p("—", S["ctr"], align="center"), L.p("—", S["num"], align="end"),
+                          L.p(L.t("sur", m=L.num(cd["max"])) + ("" if cd["in_average"] else L.t("hors")), S["small"], width=wa)]))
     ts = [("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3), ("TOPPADDING", (0, 0), (-1, -1), 2 if tpl == "compact" else 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 2 if tpl == "compact" else 3)]
     if tpl == "classique":
         ts += [("GRID", (0, 0), (-1, -1), 0.6, colors.black), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eceeed"))]
@@ -158,11 +199,11 @@ def _student_story(student, term, stats, cfg, *, only_published: bool, tpl: str,
         ts += [("BACKGROUND", (0, 0), (-1, 0), accent), ("LINEBELOW", (0, 1), (-1, -1), 0.4, colors.HexColor("#c9d1cc")), ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f4f7f5")])]
     else:
         ts += [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8efeb")), ("LINEBELOW", (0, 1), (-1, -1), 0.3, colors.HexColor("#c9d1cc"))]
-    story += [L.table(rows, [w * mm for w in widths], ts, repeatRows=1), Spacer(1, 3 * mm)]
+    story += [L.table(rows, [w * mm for w in widths], ts + extra, repeatRows=1), Spacer(1, 3 * mm)]
 
     # --- résultats
     cm = L.t("cls", a=L.num(stats["avg"]), b=L.num(stats["max"]), c=L.num(stats["min"]))
-    sums = L.table([[L.p(L.t("moygen"), S["small"]), L.p(L.t("rang"), S["small"]), L.p(L.t("mention"), S["small"]), L.p(cm, S["small"])],
+    sums = L.table([[L.p(L.t("moygen"), S["small"]), L.p(L.t("rang"), S["small"]), L.p(L.t("mention"), S["small"]), L.p(cm, S["small"]) if B["blocs"]["stats"] else ""],
                     [L.p(f"{L.num(moy)} / 20", S["body"], size=13, bold=True), L.p(L.rang(rang, eff), S["body"], size=13, bold=True),
                      L.p(ment, S["body"], size=11, bold=True), ""]], [45 * mm, 35 * mm, 40 * mm, 70 * mm],
                    [("BOX", (0, 0), (-1, -1), 0.8, colors.black if tpl == "classique" else accent), ("LINEAFTER", (0, 0), (2, -1), 0.4, colors.HexColor("#999999")),
@@ -180,8 +221,11 @@ def _student_story(student, term, stats, cfg, *, only_published: bool, tpl: str,
     # Décision de fin d'année : seulement sur le bulletin de la dernière période (celui qui porte le bilan annuel)
     dec = Decision.objects.filter(student=student, year=term.year).first() if annual else None
     full = 190 * mm
-    boxes = [[L.p(L.t("assid"), S["small"], bold=True)], [L.p(L.t("absences", a=n_abs, j=n_just, r=n_ret), S["body"])],
-             [L.p(L.t("conseil"), S["small"], bold=True)], [L.p(cc.text if cc and cc.text else "—", S["body"], width=full)]]
+    boxes = []
+    if B["blocs"]["assiduite"]:
+        boxes += [[L.p(L.t("assid"), S["small"], bold=True)], [L.p(L.t("absences", a=n_abs, j=n_just, r=n_ret), S["body"])]]
+    if B["blocs"]["conseil"]:
+        boxes += [[L.p(L.t("conseil"), S["small"], bold=True)], [L.p(cc.text if cc and cc.text else "—", S["body"], width=full)]]
     if dec:
         parts = [(L.t("decision"), False), (L.decision(dec.value), True)]
         if an_res and an_res["moyenne"] is not None:
@@ -189,22 +233,37 @@ def _student_story(student, term, stats, cfg, *, only_published: bool, tpl: str,
         if dec.comment:
             parts.append((f" · {dec.comment}", False))
         boxes += [[L.p(L.t("fin"), S["small"], bold=True)], [L.rich(parts, S["body"], width=full)]]
-    bt = L.table(boxes, [full], [("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#999999")), ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)])
-    story += [KeepTogether([bt]), Spacer(1, 4 * mm)]
+    if boxes:
+        bt = L.table(boxes, [full], [("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#999999")), ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)])
+        story += [KeepTogether([bt]), Spacer(1, 4 * mm)]
 
     # --- signatures + QR
     # Titre de chaque signataire, et son nom en dessous : professeur principal de la classe, directeur de l'école
     pp = student.school_class.prof_principal
 
-    def who(title, name):
-        return [L.p(title, S["small"])] + ([L.p(name, S["small"], bold=True)] if name else [])
+    def who(title, name, extra=None):
+        return [L.p(title, S["small"])] + (extra or []) + ([L.p(name, S["small"], bold=True)] if name else [])
 
-    sign = L.table([[who(L.t("pp"), pp.user.name if pp else ""), who(L.t("dir"), cfg.director_name()), who(L.t("parent"), "")]],
-                   [55 * mm, 70 * mm, 55 * mm],
-                   [("LINEABOVE", (0, 0), (-1, 0), 0.5, colors.HexColor("#888888")), ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)],
-                   rowHeights=[18 * mm])
+    # Signature scannée et tampon de la direction (images de l'école), côte à côte sous le titre du directeur
+    marks = []
+    for key, (mw, mh) in (("signature", (34 * mm, 12 * mm)), ("tampon", (16 * mm, 16 * mm))):
+        im = bulletin_images.flowable(imgs.get(key), mw, mh)
+        if im:
+            marks.append(im)
+    dir_extra = [Table([marks], style=[("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")], hAlign="LEFT")] if marks else None
+
+    sg = B["signatures"]   # titres choisis par l'école (vide : titre habituel)
     foot = [L.p(" · ".join(x for x in (school_name, cfg.address, cfg.phone) if x), S["small"], align="center")]
-    story += [KeepTogether([sign, Spacer(1, 3 * mm)] + foot)]
+    if B["pied"]:
+        foot = [L.p(B["pied"], S["small"], align="center", width=full), Spacer(1, 1 * mm)] + foot
+    if B["blocs"]["signatures"]:
+        sign = L.table([[who(sg[0] or L.t("pp"), pp.user.name if pp else ""), who(sg[1] or L.t("dir"), cfg.director_name(), dir_extra), who(sg[2] or L.t("parent"), "")]],
+                       [55 * mm, 70 * mm, 55 * mm],
+                       [("LINEABOVE", (0, 0), (-1, 0), 0.5, colors.HexColor("#888888")), ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)],
+                       rowHeights=[None if marks else 18 * mm])
+        story += [KeepTogether([sign, Spacer(1, 3 * mm)] + foot)]
+    else:
+        story += [KeepTogether(foot)]
     if only_published and moy is not None:
         url = f"{verify_base.rstrip('/')}/api/v1/public/verify/{make_token(student.pk, term.pk, moy, rang, an_res)}/"
         qr = L.table([[[L.p(L.t("qr_t"), S["small"], bold=True), L.p(L.t("qr_b"), S["small"], width=160 * mm)], _qr(url)]], [160 * mm, 28 * mm],
@@ -213,10 +272,38 @@ def _student_story(student, term, stats, cfg, *, only_published: bool, tpl: str,
     return story
 
 
-def _page_marks(only_published: bool, school_name: str, accent, L: Lang | None = None):
+def _custom_story(sm, student, term, stats, cfg, *, only_published: bool, verify_base: str, teachers: dict, subjects: dict, annual: dict | None,
+                  L: Lang, school_name: str):
+    """Bulletin d'un élève dessiné par un modèle sur mesure ; la vérification par QR code est ajoutée ici, pour tous les modèles."""
+    d = modeles_sur_mesure.donnees(student, term, stats, cfg, annual=annual, L=L, school_name=school_name, teachers=teachers, subjects=subjects)
+    story = list(sm.dessiner(d))
+    moy = d.resultats["moyenne"] if d.resultats else None
+    if only_published and moy is not None:
+        S, _, _ = _styles("classique", hue_color(cfg.hue))
+        url = f"{verify_base.rstrip('/')}/api/v1/public/verify/{make_token(student.pk, term.pk, moy, d.resultats['rang'], d.annuel)}/"
+        qr = L.table([[[L.p(L.t("qr_t"), S["small"], bold=True), L.p(L.t("qr_b"), S["small"], width=160 * mm)], _qr(url)]], [160 * mm, 28 * mm],
+                     [("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("ALIGN", (1, 0), (1, 0), "RIGHT"), ("LEFTPADDING", (0, 0), (-1, -1), 0)])
+        story += [Spacer(1, 2 * mm), qr]
+    return story
+
+
+def _page_marks(only_published: bool, school_name: str, accent, L: Lang | None = None, *, watermark=None, cadre: str = "aucun"):
+    """Dessous de chaque page : filigrane de l'école (image pâlie), cadre, mention « provisoire » et pied de page."""
     L = L or Lang("fr")
 
     def draw(c, doc):
+        if watermark:
+            w, h = bulletin_images.fit(watermark, 130 * mm, 130 * mm)
+            c.drawImage(watermark, (A4[0] - w) / 2, (A4[1] - h) / 2, w, h, mask="auto")
+        if cadre != "aucun":
+            c.saveState()
+            c.setStrokeColor(accent)
+            c.setLineWidth(1.4)
+            c.rect(4 * mm, 4 * mm, A4[0] - 8 * mm, A4[1] - 8 * mm)
+            if cadre == "double":
+                c.setLineWidth(0.5)
+                c.rect(5.6 * mm, 5.6 * mm, A4[0] - 11.2 * mm, A4[1] - 11.2 * mm)
+            c.restoreState()
         if not only_published:
             c.saveState()
             c.setFillColor(colors.Color(0.7, 0.3, 0.07, alpha=0.13))
@@ -250,11 +337,18 @@ def build_bulletins_pdf(students, term, stats, cfg, *, only_published: bool, tpl
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=10 * mm, rightMargin=10 * mm, topMargin=10 * mm, bottomMargin=12 * mm,
                             title=f"{L.t('doc')} {term.label}" if len(students) != 1 else f"{L.t('doc')} {students[0].nom} {students[0].prenoms} {term.label}", author=school_name)
     story = []
+    sm = modeles_sur_mesure.get(cfg.modele_sur_mesure)   # modèle programmé pour cette école : il remplace les modèles habituels
     for i, st in enumerate(students):
         if i:
             story.append(PageBreak())
-        story += _student_story(st, term, stats, cfg, only_published=only_published, tpl=tpl, verify_base=verify_base, teachers=teachers, subjects=subjects,
-                                annual=annual, L=L, school_name=school_name)
-    mark = _page_marks(only_published, school_name, hue_color(cfg.hue), L)
+        if sm:
+            story += _custom_story(sm, st, term, stats, cfg, only_published=only_published, verify_base=verify_base, teachers=teachers, subjects=subjects,
+                                   annual=annual, L=L, school_name=school_name)
+        else:
+            story += _student_story(st, term, stats, cfg, only_published=only_published, tpl=tpl, verify_base=verify_base, teachers=teachers, subjects=subjects,
+                                    annual=annual, L=L, school_name=school_name)
+    B = bulletin_config.normalize(cfg.bulletin)
+    mark = _page_marks(only_published, school_name, hue_color(cfg.hue), L, cadre=B["cadre"],
+                       watermark=bulletin_images.reader((cfg.bulletin_images or {}).get("filigrane"), opacity=0.09))
     doc.build(story, onFirstPage=mark, onLaterPages=mark)
     return buf.getvalue()

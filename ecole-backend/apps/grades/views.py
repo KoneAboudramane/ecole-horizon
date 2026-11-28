@@ -389,6 +389,53 @@ class BulletinPdfView(APIView):
         return _pdf_response(pdf, f"bulletin-{_slug(student.nom)}-{_slug(student.prenoms)}-{term.code}.pdf")
 
 
+class BulletinImagesView(APIView):
+    """Images du bulletin du cursus en cours : bannière, filigrane, signature, tampon (data URL).
+    GET : tout compte de l'école (elles figurent sur chaque bulletin remis aux familles). PATCH `{clé: data URL ou ""}` : paramètres."""
+
+    def get(self, request):
+        return Response(SchoolSettings.load().bulletin_images or {})
+
+    @extend_schema(request={"application/json": {"type": "object"}}, responses={200: {"type": "object"}})
+    def patch(self, request):
+        from . import bulletin_images
+        if not has_perm(request.user, "settings"):
+            raise PermissionDenied()
+        cfg = SchoolSettings.load()
+        try:
+            cfg.bulletin_images = bulletin_images.validate(request.data, cfg.bulletin_images)
+        except ValueError as e:
+            raise ValidationError({"detail": str(e)}) from None
+        cfg.save(update_fields=["bulletin_images"])
+        record("Paramètres", "Images du bulletin : " + ", ".join(f"{bulletin_images.LABELS[k]} {'ajoutée' if request.data[k] else 'retirée'}" for k in request.data), request=request)
+        return Response(cfg.bulletin_images)
+
+
+class BulletinTrialPdfView(APIView):
+    """PDF d'essai d'une présentation du bulletin pas encore enregistrée (Paramètres → Présentation du bulletin).
+    POST `{bulletin, template}` : rien n'est enregistré ; bulletin provisoire (toutes les notes, filigrane « provisoire »)."""
+
+    @extend_schema(request={"application/json": {"type": "object"}}, responses={(200, "application/pdf"): OpenApiTypes.BINARY})
+    def post(self, request, pk):
+        from apps.academics.models import Subject
+        from . import bulletin_config
+        if not has_perm(request.user, "settings"):
+            raise PermissionDenied()
+        student = generics.get_object_or_404(Student.objects.select_related("school_class"), pk=pk)
+        cfg = SchoolSettings.load()
+        try:
+            cfg.bulletin = bulletin_config.validate(request.data.get("bulletin") or {}, set(Subject.objects.values_list("code", flat=True)))
+        except ValueError as e:
+            raise ValidationError({"bulletin": [str(e)]}) from None
+        term = current_term(request.query_params.get("term"), request.query_params.get("year"))
+        _as_of(student, term)
+        stats = calc.compute_class(student.school_class, term, only_published=False, compo_weight=float(cfg.compo_weight))
+        annual = calc.annual_class(student.school_class, term.year, only_published=False, compo_weight=float(cfg.compo_weight)) if calc.is_last_term(term) else None
+        pdf = bulletin_pdf.build_bulletins_pdf([student], term, stats, cfg, only_published=False, annual=annual,
+                                               tpl=str(request.data.get("template") or cfg.template), verify_base=_verify_base(request))
+        return _pdf_response(pdf, f"bulletin-essai-{_slug(student.nom)}-{term.code}.pdf")
+
+
 class BulletinAccessView(APIView):
     """Le bulletin de l'année est-il remis à la famille (`locked`, `amount` restant dû, `mode` choisi par l'école, `derogation`) ?
     Lecture : la famille de l'élève et la direction. POST `{note}` : dérogation de la direction pour l'année ; DELETE : la retirer."""
