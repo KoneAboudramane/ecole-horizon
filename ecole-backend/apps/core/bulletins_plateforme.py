@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -174,6 +175,32 @@ def _school_cursus(pk, cid):
     return etab, c
 
 
+def _requests(etab, c):
+    """Modèles envoyés pour ce cursus (et ceux d'une école à un seul cursus, enregistrés sans cursus), les plus récents d'abord."""
+    return DemandeBulletin.objects.select_related("cursus", "etablissement", "par").filter(etablissement=etab).filter(
+        Q(cursus=c) | Q(cursus__isnull=True)).order_by("-cree")
+
+
+class SchoolBulletinModelView(APIView):
+    """POST (multipart) `fichier`, `remarque` : la plateforme dépose le modèle de bulletin reçu de l'école (par téléphone,
+    e-mail, WhatsApp…) pour ce cursus. Il est rangé avec les demandes (« en cours ») et se clôt quand la présentation est appliquée."""
+
+    permission_classes = [IsPlatformAdmin]
+    parser_classes = [MultiPartParser, FormParser]
+
+    @extend_schema(request={"multipart/form-data": {"type": "object"}}, responses={201: {"type": "object"}})
+    def post(self, request, pk, cid):
+        etab, c = _school_cursus(pk, cid)
+        data, kind, nom = demandes.read_upload(request)
+        if _requests(etab, c).filter(statut__in=DemandeBulletin.OUVERTES).exists():
+            raise ValidationError({"detail": "Une demande est déjà ouverte pour ce cursus : ouvrez-la dans l’onglet « Bulletins » pour y travailler."})
+        remarque = str(request.data.get("remarque") or "").strip()[:1000]
+        DemandeBulletin.objects.create(etablissement=etab, cursus=c, statut="en_cours", remarque=remarque, fichier=data, fichier_nom=nom,
+                                       fichier_type=kind, par=request.user)
+        plog(request, "Modèle de bulletin déposé", f"{etab.nom} · {c.nom}", etab=etab)
+        return Response(SchoolBulletinView()._state(etab, c), status=201)
+
+
 def _check(etab, c, prop) -> dict:
     try:
         out = bulletin_config.validate(prop or {}, {s["code"] for s in demandes.subject_codes(etab.pk, c.pk)})
@@ -197,11 +224,12 @@ class SchoolBulletinView(APIView):
             cfg = SchoolSettings.load()
             state = {"presentation": cfg.bulletin or {}, "template": cfg.template, "images": cfg.bulletin_images or {},
                      "modele_sur_mesure": cfg.modele_sur_mesure}
-        ouverte = DemandeBulletin.objects.filter(etablissement=etab, statut__in=DemandeBulletin.OUVERTES).filter(
-            Q(cursus=c) | Q(cursus__isnull=True)).order_by("-cree").first()
+        toutes = list(_requests(etab, c))
+        ouverte = next((d for d in toutes if d.statut in DemandeBulletin.OUVERTES), None)
         return dict(state, cursus=c.pk, cursus_nom=c.nom, matieres=demandes.subject_codes(etab.pk, c.pk),
                     modeles_sur_mesure=modeles_sur_mesure.choix(),
-                    demande=demandes.row(ouverte, platform=True) if ouverte else None)
+                    demande=demandes.row(ouverte, platform=True) if ouverte else None,
+                    modeles=[{k: v for k, v in demandes.row(d).items() if k not in ("proposition",)} for d in toutes[:20]])
 
     def get(self, request, pk, cid):
         return Response(self._state(*_school_cursus(pk, cid)))
@@ -240,6 +268,11 @@ class SchoolBulletinView(APIView):
                 changes.append("modèle sur mesure : " + (modeles_sur_mesure.get(code).nom if code else "aucun"))
             if fields:
                 cfg.save(update_fields=fields)
+        if "bulletin" in fields:
+            # Le modèle déposé par la plateforme (l'école a appelé) est traité : la présentation appliquée le clôt
+            for d in _requests(etab, c).filter(statut__in=("envoyee", "en_cours"), par__is_superuser=True, par__etablissement__isnull=True):
+                d.proposition, d.statut = cfg.bulletin, "validee"
+                d.save(update_fields=["proposition", "statut", "maj"])
         if changes:
             plog(request, "Bulletin de l’école modifié", f"{etab.nom} · {c.nom} : {', '.join(changes)}", etab=etab)
         if changes and data.get("prevenir"):

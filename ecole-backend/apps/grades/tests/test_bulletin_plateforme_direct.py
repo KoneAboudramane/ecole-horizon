@@ -74,6 +74,38 @@ def test_platform_edits_the_school_bulletin_directly(world, users, login, client
     assert pf.get(url).json()["demande"]["statut"] == "envoyee"
 
 
+def test_platform_deposits_the_school_model_then_applies_it(world, users, login, client, pf):  # noqa: F811
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    etab = users["directeur"].etablissement_id
+    cur = Cursus.all_objects.filter(etablissement_id=etab).order_by("ordre", "id").first()
+    url = f"/api/v1/plateforme/etablissements/{etab}/cursus/{cur.pk}/bulletin/"
+    bad = pf.post(url + "modele/", {"fichier": SimpleUploadedFile("x.txt", b"hello", content_type="text/plain")}, format="multipart")
+    assert bad.status_code == 400
+    r = pf.post(url + "modele/", {"fichier": SimpleUploadedFile("modele bulletin.pdf", b"%PDF-1.4 test", content_type="application/pdf"),
+                                  "remarque": "Reçu par WhatsApp"}, format="multipart")
+    assert r.status_code == 201, r.content
+    s = r.json()
+    assert s["demande"]["statut"] == "en_cours" and s["demande"]["par_plateforme"] is True
+    assert s["modeles"][0]["fichier_nom"] == "modele-bulletin.pdf" and s["modeles"][0]["remarque"] == "Reçu par WhatsApp"
+    d = DemandeBulletin.objects.get(pk=s["demande"]["id"])
+    assert pf.get(f"/api/v1/plateforme/bulletins/{d.pk}/fichier/").content == b"%PDF-1.4 test"
+    # Un seul modèle ouvert à la fois
+    again = pf.post(url + "modele/", {"fichier": SimpleUploadedFile("m.pdf", b"%PDF", content_type="application/pdf")}, format="multipart")
+    assert again.status_code == 400
+    # L'école le voit dans ses demandes
+    login(users["directeur"])
+    assert [x["statut"] for x in client.get("/api/v1/bulletin-demandes/").json()] == ["en_cours"]
+    # La présentation appliquée clôt le modèle déposé
+    s = pf.patch(url, {"presentation": {"groupes": [{"nom": "Lettres", "matieres": ["fr"]}]}}, format="json").json()
+    d.refresh_from_db()
+    assert d.statut == "validee" and d.proposition["groupes"][0]["nom"] == "Lettres" and s["demande"] is None
+    # Une demande venue de l'école, elle, reste à valider par l'école
+    DemandeBulletin.objects.create(etablissement_id=etab, cursus=cur, statut="envoyee", fichier=b"%PDF", fichier_nom="m.pdf", fichier_type="application/pdf",
+                                   par=users["directeur"])
+    pf.patch(url, {"presentation": {}}, format="json")
+    assert pf.get(url).json()["demande"]["statut"] == "envoyee"
+
+
 def test_only_platform_admins_reach_it(world, users, login, client):  # noqa: F811
     etab = users["directeur"].etablissement_id
     cur = Cursus.all_objects.filter(etablissement_id=etab).first()

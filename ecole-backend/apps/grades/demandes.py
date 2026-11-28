@@ -26,7 +26,7 @@ def row(d: DemandeBulletin, *, platform: bool = False) -> dict:
     out = {"id": d.pk, "statut": d.statut, "statut_label": d.get_statut_display(), "remarque": d.remarque, "fichier_nom": d.fichier_nom,
            "fichier_type": d.fichier_type, "proposition": d.proposition, "message": d.message, "correction": d.correction, "sur_mesure": d.sur_mesure,
            "cursus": d.cursus_id, "cursus_nom": d.cursus.nom if d.cursus_id else "", "cree": d.cree, "maj": d.maj,
-           "par": d.par.name if d.par_id else ""}
+           "par": d.par.name if d.par_id else "", "par_plateforme": bool(d.par_id and d.par.is_platform_admin)}
     if platform:
         out.update(ecole=d.etablissement.nom, ecole_code=d.etablissement.code, etablissement=d.etablissement_id)
     return out
@@ -45,6 +45,21 @@ def check_proposition(d: DemandeBulletin, proposition) -> dict:
         return bulletin_config.validate(proposition or {}, {s["code"] for s in subject_codes(d.etablissement_id, d.cursus_id)})
     except ValueError as e:
         raise ValidationError({"proposition": [str(e)]}) from None
+
+
+def read_upload(request) -> tuple[bytes, str, str]:
+    """Le modèle de bulletin envoyé (champ `fichier`) : contenu, type reconnu à sa signature et nom nettoyé (ValidationError sinon)."""
+    f = request.FILES.get("fichier")
+    if f is None:
+        raise ValidationError({"fichier": ["Choisissez la photo ou le PDF du bulletin utilisé par l’école."]})
+    if f.size > MAX_FICHIER:
+        raise ValidationError({"fichier": ["Fichier trop lourd (5 Mo au maximum). Réduisez la photo ou le PDF puis réessayez."]})
+    data = f.read()
+    kind = next((t for t, sig in SIGNATURES.items() if data.startswith(sig)), None)
+    if kind is None or (kind == "image/webp" and data[8:12] != b"WEBP"):
+        raise ValidationError({"fichier": ["Envoyez une photo (JPEG, PNG, WebP) ou un PDF."]})
+    nom = "".join(c if c.isalnum() or c in "-_." else "-" for c in (f.name or "modele"))[-100:] or "modele"
+    return data, kind, nom
 
 
 def file_response(d: DemandeBulletin) -> HttpResponse:
@@ -81,21 +96,12 @@ class SchoolRequestsView(APIView):
     @extend_schema(request={"multipart/form-data": {"type": "object"}}, responses={201: {"type": "object"}})
     def post(self, request):
         _need_settings(request)
-        f = request.FILES.get("fichier")
-        if f is None:
-            raise ValidationError({"fichier": ["Choisissez la photo ou le PDF du bulletin utilisé par l’école."]})
-        if f.size > MAX_FICHIER:
-            raise ValidationError({"fichier": ["Fichier trop lourd (5 Mo au maximum). Réduisez la photo ou le PDF puis réessayez."]})
-        data = f.read()
-        kind = next((t for t, sig in SIGNATURES.items() if data.startswith(sig)), None)
-        if kind is None or (kind == "image/webp" and data[8:12] != b"WEBP"):
-            raise ValidationError({"fichier": ["Envoyez une photo (JPEG, PNG, WebP) ou un PDF."]})
+        data, kind, nom = read_upload(request)
         cur = current_cursus()
         cursus_id = None if cur is UNSET else cur
         if DemandeBulletin.objects.filter(etablissement_id=current(), cursus_id=cursus_id, statut__in=DemandeBulletin.OUVERTES).exists():
             raise ValidationError({"detail": "Une demande est déjà en cours pour ce cursus : attendez la proposition ou annulez-la."})
         remarque = str(request.data.get("remarque") or "").strip()[:1000]
-        nom = "".join(c if c.isalnum() or c in "-_." else "-" for c in (f.name or "modele"))[-100:] or "modele"
         d = DemandeBulletin.objects.create(etablissement_id=current(), cursus_id=cursus_id, remarque=remarque, fichier=data,
                                            fichier_nom=nom, fichier_type=kind, par=request.user)
         record("Bulletin personnalisé", "Modèle de bulletin envoyé à la plateforme", request=request)

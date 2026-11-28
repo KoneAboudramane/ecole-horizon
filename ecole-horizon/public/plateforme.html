@@ -1220,6 +1220,10 @@ dialog.drawer.fiche{width:min(780px,100vw);padding:0 0 24px;background:var(--bg)
       if(r.status===401&&!again)return renew().then(function(ok){if(ok)return apiBlob(method,path,body,true);endSession();throw new Error('Session expirée : reconnectez-vous.')});
       if(!r.ok)return r.json().then(function(d){throw new Error(d&&(d.detail||Object.values(d).flat().join(' '))||'Erreur '+r.status)},function(){throw new Error('Erreur '+r.status)});
       return r.blob()})}
+  function apiForm(path,fd,again){var h={};if(access)h.Authorization='Bearer '+access;
+    return fetch(base+'/api/v1/'+path,{method:'POST',headers:h,body:fd}).then(function(r){
+      if(r.status===401&&!again)return renew().then(function(ok){if(ok)return apiForm(path,fd,true);endSession();throw new Error('Session expirée : reconnectez-vous.')});
+      return r.json().then(function(x){if(!r.ok)throw new Error(x&&(x.detail||Object.values(x).flat().join(' '))||'Erreur '+r.status);return x},function(){throw new Error('Erreur '+r.status)})})}
   function openBlob(b){var u=URL.createObjectURL(b),w=window.open(u,'_blank');if(!w)toast('Autorisez les fenêtres de ce site pour afficher le fichier.',true);setTimeout(function(){URL.revokeObjectURL(u)},60000)}
   function chk(label,val,fn){var l=el('label',null,'small');l.style.cssText='display:flex;gap:8px;align-items:center;margin:6px 0';var cb=el('input');cb.type='checkbox';cb.checked=!!val;cb.onchange=function(){fn(cb.checked)};l.appendChild(cb);l.appendChild(document.createTextNode(label));return l}
   function loadBulletins(){var c=$('bulcard');c.textContent='';c.appendChild(skel(3));
@@ -1229,7 +1233,7 @@ dialog.drawer.fiche{width:min(780px,100vw);padding:0 0 24px;background:var(--bg)
     c.appendChild(el('p','Chaque école peut envoyer une photo ou un PDF de son bulletin depuis Paramètres → Présentation du bulletin. Ouvrez la demande, préparez la présentation, vérifiez-la avec le PDF d’essai, puis envoyez-la : rien ne change pour l’école avant qu’elle ne la valide.','mut small'));
     if(!r.demandes.length){c.appendChild(el('p','Aucune demande pour le moment.','mut small'));return}
     r.demandes.forEach(function(d){var x=el('div',null,'acc'),h=el('div',null,'h'),l=el('div');l.appendChild(el('b',d.ecole));
-      l.appendChild(el('span',' · '+(d.cursus_nom||'cursus principal')+' · reçue le '+dt(d.cree),'mut small'));h.appendChild(l);
+      l.appendChild(el('span',' · '+(d.cursus_nom||'cursus principal')+(d.par_plateforme?' · modèle déposé par la plateforme le ':' · reçue le ')+dt(d.cree),'mut small'));h.appendChild(l);
       var a=el('div',null,'actions');a.appendChild(el('span',d.statut_label,BSTAT[d.statut]||'tag'));if(d.sur_mesure)a.appendChild(el('span','Sur mesure','tag warn'));
       a.appendChild(btn(d.statut==='validee'||d.statut==='annulee'?'Voir':'Ouvrir',function(){openBulletin(d.id)},d.statut==='envoyee'||d.statut==='a_corriger'?'p':''));h.appendChild(a);x.appendChild(h);
       if(d.remarque){var q=el('p','« '+d.remarque+' »','small');q.style.margin='6px 0 0';x.appendChild(q)}
@@ -1287,8 +1291,24 @@ dialog.drawer.fiche{width:min(780px,100vw);padding:0 0 24px;background:var(--bg)
     var U='plateforme/etablissements/'+d.id+'/cursus/'+s.cursus+'/bulletin/',P=bnorm(s.presentation),perso=Object.keys(s.presentation||{}).length>0;
     var st=el('p',null,'small');st.appendChild(el('span',s.modele_sur_mesure?'Modèle sur mesure':perso?'Présentation personnalisée':'Bulletin habituel','tag'+(perso||s.modele_sur_mesure?' ok2':' mute')));
     st.appendChild(document.createTextNode(' Modèle '+({classique:'Classique',moderne:'Moderne',compact:'Compact'}[s.template]||s.template)+' · '+Object.keys(s.images||{}).length+' image(s)'));box.appendChild(st);
-    if(s.demande){var dm=el('p',null,'small warnline');dm.appendChild(document.createTextNode('Une demande de l’école est ouverte ('+s.demande.statut_label.toLowerCase()+') : '));
+    // Modèle de bulletin de l'école (photo ou PDF) : envoyé par l'école, ou déposé ici quand l'école l'a transmis autrement
+    box.appendChild(el('h3','Modèle de bulletin de l’école'));
+    if(s.demande&&!s.demande.par_plateforme){var dm=el('p',null,'small warnline');dm.appendChild(document.createTextNode('L’école a envoyé une demande ('+s.demande.statut_label.toLowerCase()+') : vous pouvez la préparer ici et appliquer directement, ou lui envoyer une proposition à valider. '));
       dm.appendChild(btn('Ouvrir la demande',function(){dlg.close();tab('bulletins');openBulletin(s.demande.id)}));box.appendChild(dm)}
+    else if(s.demande)box.appendChild(el('p','Préparez le bulletin ci-dessous en vous aidant du modèle déposé (bouton « Ouvrir »), vérifiez avec le PDF d’essai, puis « Enregistrer et appliquer ».','small mut'));
+    (s.modeles||[]).slice(0,5).forEach(function(m){var r=el('div',null,'acc'),h=el('div',null,'h'),t=el('div');t.appendChild(el('b',m.fichier_nom));
+      t.appendChild(el('div',(m.par_plateforme?'Déposé par la plateforme':'Envoyé par l’école')+' le '+dt(m.cree)+(m.remarque?' · « '+m.remarque+' »':''),'mut small'));h.appendChild(t);
+      var a=el('div',null,'actions');a.appendChild(el('span',m.statut_label,BSTAT[m.statut]||'tag'));
+      a.appendChild(btn('Ouvrir',function(){apiBlob('GET','plateforme/bulletins/'+m.id+'/fichier/').then(openBlob).catch(function(x){toast(x.message,true)})},'p'));h.appendChild(a);r.appendChild(h);box.appendChild(r)});
+    if(!s.demande){var dp=el('div',null,'acc');dp.appendChild(el('p','L’école vous a envoyé son bulletin par WhatsApp, e-mail… ? Déposez la photo ou le PDF ici (5 Mo au maximum) pour l’avoir sous les yeux et le garder avec ses demandes.','small mut'));
+      var rq=field('Remarque (facultatif)','fb_rq','text','','off',1000);rq.querySelector('input').placeholder='Ex. Reçu par WhatsApp le 28/11, regrouper Lettres et Sciences';dp.appendChild(rq);
+      var mf=el('input');mf.type='file';mf.accept='application/pdf,image/png,image/jpeg,image/webp';mf.hidden=true;mf.setAttribute('aria-label','Choisir le modèle de l’école');
+      var dep=btn('Déposer le modèle de l’école',function(){mf.click()},'p');
+      mf.onchange=function(){var file=mf.files&&mf.files[0];if(!file)return;if(file.size>5*1024*1024){toast('Fichier trop lourd (5 Mo au maximum).',true);return}
+        var fd=new FormData();fd.append('fichier',file);fd.append('remarque',rq.querySelector('input').value);busy(dep,true,'Envoi…');
+        apiForm(U+'modele/',fd).then(function(r){busy(dep,false);toast('Modèle déposé.');bulCount();drawSchoolBulletin(box,d,r,dlg)}).catch(function(x){busy(dep,false);toast(x.message,true)})};
+      dp.appendChild(mf);dp.appendChild(dep);box.appendChild(dp)}
+    box.appendChild(el('h3','Présentation du bulletin'));
     var tw=el('div'),tl=el('label','Modèle du bulletin'),ts=el('select');tl.htmlFor='fb_tpl';ts.id='fb_tpl';
     [['classique','Classique'],['moderne','Moderne'],['compact','Compact']].forEach(function(o){var op=el('option',o[1]);op.value=o[0];ts.appendChild(op)});ts.value=s.template;tw.appendChild(tl);tw.appendChild(ts);box.appendChild(tw);
     var form=el('div');box.appendChild(form);bulForm(form,P,s.matieres,'Les images ci-dessous sont enregistrées dès que vous les choisissez.');
