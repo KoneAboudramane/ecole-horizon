@@ -29,6 +29,8 @@ urlpatterns = [
     path("plateforme/bulletins/<int:pk>/", bulletins_plateforme.PlatformRequestView.as_view()),
     path("plateforme/bulletins/<int:pk>/fichier/", bulletins_plateforme.PlatformRequestFileView.as_view()),
     path("plateforme/bulletins/<int:pk>/essai.pdf", bulletins_plateforme.PlatformTrialPdfView.as_view()),
+    path("plateforme/etablissements/<int:pk>/cursus/<int:cid>/bulletin/", bulletins_plateforme.SchoolBulletinView.as_view()),
+    path("plateforme/etablissements/<int:pk>/cursus/<int:cid>/bulletin/essai.pdf", bulletins_plateforme.SchoolBulletinTrialView.as_view()),
     path("plateforme/demandes/", accueil.DemoRequestsView.as_view()),
     path("plateforme/demandes/<int:pk>/", accueil.DemoRequestView.as_view()),
     path("public/demande-demo/", accueil.PublicDemoRequestView.as_view()),

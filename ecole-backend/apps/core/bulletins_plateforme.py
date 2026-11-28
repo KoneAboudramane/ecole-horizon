@@ -3,13 +3,14 @@
 L'administrateur ouvre le modèle envoyé par l'école, prépare la présentation (groupes de matières, colonnes, titres…),
 la vérifie avec un PDF d'essai sur un élève de l'école, puis l'envoie : l'école la valide ou demande une correction.
 Une demande peut être marquée « sur mesure » quand le modèle exige un bulletin programmé spécialement (étape suivante)."""
+from django.db.models import Q
 from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.grades import demandes, modeles_sur_mesure
+from apps.grades import bulletin_config, bulletin_images, demandes, modeles_sur_mesure
 
 from .log import plog
 from .models import DemandeBulletin
@@ -99,11 +100,15 @@ class PlatformRequestView(APIView):
     @staticmethod
     def _notify(d: DemandeBulletin):
         """La direction de l'école est prévenue qu'une proposition l'attend (Paramètres → Présentation du bulletin)."""
-        from apps.accounts.models import User
-        from apps.notifications.services import notify
-        with tenant_context(d.etablissement_id):
-            users = User.objects.filter(role__in=("directeur", "admin"), is_active=True)
-            notify(users, "Votre bulletin personnalisé est prêt : vérifiez l’aperçu puis validez-le dans Paramètres.", kind="systeme", page="parametres")
+        _notify_direction(d.etablissement_id, "Votre bulletin personnalisé est prêt : vérifiez l’aperçu puis validez-le dans Paramètres.")
+
+
+def _notify_direction(etab_id: int, text: str):
+    from apps.accounts.models import User
+    from apps.notifications.services import notify
+    with tenant_context(etab_id):
+        users = User.objects.filter(role__in=("directeur", "admin"), is_active=True)
+        notify(users, text, kind="systeme", page="parametres")
 
 
 class PlatformRequestFileView(APIView):
@@ -113,6 +118,38 @@ class PlatformRequestFileView(APIView):
         return demandes.file_response(_get(pk))
 
 
+def trial_pdf(request, etab_id: int, cursus_id: int | None, prop: dict, template: str = "", images: dict | None = None,
+              modele_sur_mesure: str | None = None) -> HttpResponse:
+    """Bulletin d'essai du premier élève de l'école (dans ce cursus) avec la présentation donnée ; rien n'est enregistré."""
+    from apps.academics.models import SchoolClass, SchoolSettings
+    from apps.grades import bulletin_pdf, calc
+    from apps.grades.views import _verify_base, current_term
+    with tenant_context(etab_id), cursus_context(cursus_id):
+        cfg = SchoolSettings.load()
+        cfg.bulletin = prop
+        if images is not None:
+            cfg.bulletin_images = images
+        if modele_sur_mesure is not None:
+            cfg.modele_sur_mesure = modele_sur_mesure
+        term = current_term(None)
+        student, cl = None, None
+        for c in SchoolClass.objects.order_by("id"):
+            roster = calc.roster(c, term.year)
+            if roster:
+                student, cl = roster[0], c
+                break
+        if student is None:
+            raise ValidationError({"detail": "Cette école n’a encore aucun élève dans une classe : l’essai est impossible."})
+        student.school_class = cl
+        stats = calc.compute_class(cl, term, only_published=False, compo_weight=float(cfg.compo_weight))
+        tpl = template if template in dict(SchoolSettings.TEMPLATES) else cfg.template
+        pdf = bulletin_pdf.build_bulletins_pdf([student], term, stats, cfg, only_published=False, tpl=tpl, verify_base=_verify_base(request))
+    resp = HttpResponse(pdf, content_type="application/pdf")
+    resp["Content-Disposition"] = 'inline; filename="bulletin-essai.pdf"'
+    resp["Cache-Control"] = "private, no-store"
+    return resp
+
+
 class PlatformTrialPdfView(APIView):
     """POST `{proposition, template}` : bulletin d'essai d'un élève de l'école avec la présentation préparée (rien n'est enregistré)."""
 
@@ -120,28 +157,106 @@ class PlatformTrialPdfView(APIView):
 
     @extend_schema(request={"application/json": {"type": "object"}}, responses={200: {"type": "object"}})
     def post(self, request, pk):
-        from apps.academics.models import SchoolClass, SchoolSettings
-        from apps.grades import bulletin_pdf, calc
-        from apps.grades.views import _verify_base, current_term
         d = _get(pk)
         prop = demandes.check_proposition(d, request.data.get("proposition"))
-        with tenant_context(d.etablissement_id), cursus_context(d.cursus_id):
+        return trial_pdf(request, d.etablissement_id, d.cursus_id, prop, str(request.data.get("template") or ""))
+
+
+# ---------- Bulletin d'une école, modifié directement par la plateforme (l'école a appelé, sans passer par une demande) ----------
+def _school_cursus(pk, cid):
+    from apps.academics.models import Cursus
+
+    from .models import Etablissement
+    etab = Etablissement.objects.filter(pk=pk).first()
+    c = Cursus.all_objects.filter(pk=cid, etablissement=etab).first() if etab else None
+    if c is None:
+        raise NotFound()
+    return etab, c
+
+
+def _check(etab, c, prop) -> dict:
+    try:
+        out = bulletin_config.validate(prop or {}, {s["code"] for s in demandes.subject_codes(etab.pk, c.pk)})
+    except ValueError as e:
+        raise ValidationError({"presentation": [str(e)]}) from None
+    return {} if out == bulletin_config.normalize({}) else out   # rien de changé : bulletin habituel
+
+
+class SchoolBulletinView(APIView):
+    """Bulletin d'une école pour un cursus, depuis la fiche de l'école dans le portail.
+
+    GET : matières, présentation, modèle habituel, images, modèle sur mesure et demande ouverte éventuelle.
+    PATCH : `presentation`, `template`, `images` (`{clé: data URL ou ""}`), `modele_sur_mesure` (code ou "") ; appliqués tout de
+    suite aux bulletins de l'école. `prevenir: true` envoie une notification à la direction de l'école."""
+
+    permission_classes = [IsPlatformAdmin]
+
+    def _state(self, etab, c) -> dict:
+        from apps.academics.models import SchoolSettings
+        with tenant_context(etab.pk), cursus_context(c.pk):
             cfg = SchoolSettings.load()
-            cfg.bulletin = prop
-            term = current_term(None)
-            student, cl = None, None
-            for c in SchoolClass.objects.order_by("id"):
-                roster = calc.roster(c, term.year)
-                if roster:
-                    student, cl = roster[0], c
-                    break
-            if student is None:
-                raise ValidationError({"detail": "Cette école n’a encore aucun élève dans une classe : l’essai est impossible."})
-            student.school_class = cl
-            stats = calc.compute_class(cl, term, only_published=False, compo_weight=float(cfg.compo_weight))
-            pdf = bulletin_pdf.build_bulletins_pdf([student], term, stats, cfg, only_published=False, tpl=str(request.data.get("template") or cfg.template),
-                                                   verify_base=_verify_base(request))
-        resp = HttpResponse(pdf, content_type="application/pdf")
-        resp["Content-Disposition"] = 'inline; filename="bulletin-essai.pdf"'
-        resp["Cache-Control"] = "private, no-store"
-        return resp
+            state = {"presentation": cfg.bulletin or {}, "template": cfg.template, "images": cfg.bulletin_images or {},
+                     "modele_sur_mesure": cfg.modele_sur_mesure}
+        ouverte = DemandeBulletin.objects.filter(etablissement=etab, statut__in=DemandeBulletin.OUVERTES).filter(
+            Q(cursus=c) | Q(cursus__isnull=True)).order_by("-cree").first()
+        return dict(state, cursus=c.pk, cursus_nom=c.nom, matieres=demandes.subject_codes(etab.pk, c.pk),
+                    modeles_sur_mesure=modeles_sur_mesure.choix(),
+                    demande=demandes.row(ouverte, platform=True) if ouverte else None)
+
+    def get(self, request, pk, cid):
+        return Response(self._state(*_school_cursus(pk, cid)))
+
+    @extend_schema(request={"application/json": {"type": "object"}}, responses={200: {"type": "object"}})
+    def patch(self, request, pk, cid):
+        from apps.academics.models import SchoolSettings
+        etab, c = _school_cursus(pk, cid)
+        data, changes = request.data, []
+        with tenant_context(etab.pk), cursus_context(c.pk):
+            cfg = SchoolSettings.load()
+            fields = []
+            if "presentation" in data:
+                cfg.bulletin = _check(etab, c, data["presentation"])
+                fields.append("bulletin")
+                changes.append("présentation")
+            if "template" in data:
+                if data["template"] not in dict(SchoolSettings.TEMPLATES):
+                    raise ValidationError({"template": ["Modèle inconnu."]})
+                cfg.template = data["template"]
+                fields.append("template")
+                changes.append("modèle " + cfg.get_template_display())
+            if "images" in data:
+                try:
+                    cfg.bulletin_images = bulletin_images.validate(data["images"], cfg.bulletin_images or {})
+                except ValueError as e:
+                    raise ValidationError({"images": [str(e)]}) from None
+                fields.append("bulletin_images")
+                changes.append("images")
+            if "modele_sur_mesure" in data:
+                code = str(data.get("modele_sur_mesure") or "")
+                if code and modeles_sur_mesure.get(code) is None:
+                    raise ValidationError({"modele_sur_mesure": ["Modèle sur mesure inconnu."]})
+                cfg.modele_sur_mesure = code
+                fields.append("modele_sur_mesure")
+                changes.append("modèle sur mesure : " + (modeles_sur_mesure.get(code).nom if code else "aucun"))
+            if fields:
+                cfg.save(update_fields=fields)
+        if changes:
+            plog(request, "Bulletin de l’école modifié", f"{etab.nom} · {c.nom} : {', '.join(changes)}", etab=etab)
+        if changes and data.get("prevenir"):
+            _notify_direction(etab.pk, "La plateforme a mis à jour la présentation de vos bulletins : vérifiez l’aperçu dans Paramètres.")
+        return Response(self._state(etab, c))
+
+
+class SchoolBulletinTrialView(APIView):
+    """POST `{presentation, template, modele_sur_mesure}` : PDF d'essai avec ces réglages (rien n'est enregistré)."""
+
+    permission_classes = [IsPlatformAdmin]
+
+    @extend_schema(request={"application/json": {"type": "object"}}, responses={200: {"type": "object"}})
+    def post(self, request, pk, cid):
+        etab, c = _school_cursus(pk, cid)
+        code = request.data.get("modele_sur_mesure")
+        if code is not None and code and modeles_sur_mesure.get(str(code)) is None:
+            raise ValidationError({"modele_sur_mesure": ["Modèle sur mesure inconnu."]})
+        return trial_pdf(request, etab.pk, c.pk, _check(etab, c, request.data.get("presentation")), str(request.data.get("template") or ""),
+                         modele_sur_mesure=None if code is None else str(code))
