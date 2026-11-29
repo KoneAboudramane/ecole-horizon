@@ -81,12 +81,21 @@ const SCIENCES = /math|phys|chim|svt|scien|bio|info|techno|calcul/i;
   <div class="card pad stack"><h2>Présentation du bulletin</h2>
     <p class="small muted" style="margin:0">Adaptez le bulletin aux habitudes de l’école : groupes de matières, colonnes, titres et blocs. Le calcul des moyennes ne change pas.
       Sans réglage, le bulletin reste celui d’aujourd’hui. @if (s.cursusList().length > 1) { Ce réglage vaut pour le cursus en cours. }</p>
-    @if (s.school().modeleSurMesure) {
-      <div class="banner info small">Votre école utilise un bulletin programmé sur mesure : <b>{{ s.school().modeleSurMesureNom || s.school().modeleSurMesure }}</b>.
-        Le PDF officiel suit ce modèle (groupes, titres, images et cadre s’y appliquent) ; l’aperçu ci-dessous reste indicatif.</div>
+    <div class="tabs" role="tablist" aria-label="Façon de faire le bulletin">
+      <button class="tab" type="button" role="tab" [class.on]="tab() === 'modele'" [attr.aria-selected]="tab() === 'modele'" (click)="way.set('modele')">1. Depuis notre modèle</button>
+      <button class="tab" type="button" role="tab" [class.on]="tab() === 'perso'" [attr.aria-selected]="tab() === 'perso'" (click)="way.set('perso')">2. Personnaliser</button>
+      <button class="tab" type="button" role="tab" [class.on]="tab() === 'mesure'" [attr.aria-selected]="tab() === 'mesure'" (click)="way.set('mesure')">3. Sur mesure</button>
+    </div>
+    @if (s.school().modeleSurMesure && tab() !== 'mesure') {
+      <div class="banner info small">Votre école utilise un bulletin programmé sur mesure (onglet 3) : il remplace la mise en page. Les groupes, titres, images et cadre réglés ici s’y appliquent ; l’aperçu reste indicatif.</div>
     }
     <div class="br"><div class="stack" (input)="touch()" (change)="touch()">
-    @if (s.apiMode() && can()) {
+    @if (tab() === 'modele') {
+    @if (!s.apiMode()) {
+      <p class="small muted">L’envoi de votre modèle à la plateforme se fait sur la version en ligne de l’application.</p>
+    } @else if (!can()) {
+      <p class="small muted">Seule la direction peut envoyer le modèle de bulletin de l’école.</p>
+    } @else {
       <div class="req stack">
         <h3 style="margin:0">Bulletin préparé par la plateforme</h3>
         @if (openReq(); as r) {
@@ -124,7 +133,10 @@ const SCIENCES = /math|phys|chim|svt|scien|bio|info|techno|calcul/i;
         }
       </div>
     }
+    }
 
+    @if (tab() === 'perso') {
+    <p class="small muted" style="margin:0">Réglez vous-même la présentation : l’aperçu à droite suit vos choix, puis enregistrez.</p>
     <h3 style="margin:6px 0 0">Groupes de matières</h3>
     @if (!f().groupes.length) {
       <p class="small muted" style="margin:0">Aucun groupe : les matières se suivent dans l’ordre habituel.</p>
@@ -209,13 +221,27 @@ const SCIENCES = /math|phys|chim|svt|scien|bio|info|techno|calcul/i;
       <label class="row"><input type="checkbox" [disabled]="!can()" [(ngModel)]="f().blocs[b]" /> {{ blocLabel[b] }}</label>
     }
 
-    @if (err()) { <div class="banner bad" role="alert">{{ err() }}</div> }
     @if (can()) {
       <div class="row">
         <button class="btn primary" type="button" (click)="save()">Enregistrer la présentation</button>
         <button class="btn" type="button" (click)="reset()">Revenir au bulletin habituel</button>
       </div>
     }
+    }
+
+    @if (tab() === 'mesure') {
+      @if (s.school().modeleSurMesure) {
+        <div class="banner info small">Votre école utilise un bulletin programmé sur mesure : <b>{{ s.school().modeleSurMesureNom || s.school().modeleSurMesure }}</b>.
+          Le PDF officiel suit ce modèle ; les moyennes ne changent pas et le QR code de vérification reste.</div>
+        <p class="small muted" style="margin:0">Pour le modifier ou revenir aux modèles habituels, contactez la plateforme.</p>
+      } @else {
+        <p class="small muted" style="margin:0">Votre bulletin a une mise en page très particulière, impossible à obtenir avec l’onglet « Personnaliser » ?
+          La plateforme peut programmer un modèle spécialement pour votre école. Contactez-la, ou envoyez votre modèle (onglet 1) en précisant
+          « bulletin sur mesure » dans la remarque. Une fois prêt, il est attribué à votre école et apparaît ici.</p>
+        <p class="small muted" style="margin:0">Aujourd’hui, votre école utilise les modèles habituels (Classique, Moderne, Compact).</p>
+      }
+    }
+    @if (err()) { <div class="banner bad" role="alert">{{ err() }}</div> }
     </div>
     <aside class="br-prev">
       <b>Aperçu en direct</b>
@@ -240,6 +266,9 @@ export class BulletinReglages {
   readonly s = inject(Store);
   readonly cols = COLONNES; readonly blocs = BLOCS; readonly colLabel = COL_LABEL; readonly colHelp = COL_HELP; readonly blocLabel = BLOC_LABEL; readonly signLabel = SIGN_LABEL;
   readonly can = computed(() => this.s.can('settings'));
+  // Trois chemins, chacun son onglet : depuis le modèle de l'école, personnaliser, sur mesure
+  readonly way = signal<'' | 'modele' | 'perso' | 'mesure'>('');
+  readonly tab = computed(() => this.way() || (this.s.school().modeleSurMesure ? 'mesure' : this.openReq() ? 'modele' : 'perso'));
   // Copie de travail : rien n'est envoyé avant « Enregistrer »
   readonly f = signal<BulletinConfig>(normalizeBulletin(structuredClone(this.s.school().bulletin ?? {})));
   readonly err = signal('');
