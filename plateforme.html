@@ -418,6 +418,7 @@ dialog.drawer.fiche{width:min(780px,100vw);padding:0 0 24px;background:var(--bg)
 .ftabs{display:flex;gap:4px;margin-top:18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2;padding-top:6px}
 .ftab{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:10px 14px;color:var(--mut);font-weight:600;display:inline-flex;gap:7px;align-items:center}
 .ftab:hover:not(:disabled){color:var(--ink);background:none}.ftab.on{color:var(--acc);border-bottom-color:var(--acc)}
+.stabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:8px 0 14px}
 .ftab .cnt{font-size:12px;background:#e9edf1;color:var(--mut);border-radius:99px;padding:0 7px}.ftab .alert{font-size:11px;background:var(--bad);color:#fff;border-radius:99px;padding:0 6px;min-width:18px;text-align:center}
 .fpanel{padding-top:16px;display:grid;gap:14px}.fpanel.in{animation:fp-in .22s ease-out}@keyframes fp-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .fpanel>p{margin:0}
@@ -1010,7 +1011,7 @@ dialog.drawer.fiche{width:min(780px,100vw);padding:0 0 24px;background:var(--bg)
       if(cs.length>1){var w=el('div'),l=el('label','Cursus'),s=el('select');l.htmlFor='fb_cur';s.id='fb_cur';
         cs.forEach(function(c){var o=el('option',c.nom+' · bulletin en '+c.langue_label.toLowerCase());o.value=c.id;s.appendChild(o)});s.onchange=function(){load(+s.value)};w.appendChild(l);w.appendChild(s);p.appendChild(w)}
       p.appendChild(box);load(cs[0].id);
-      function load(cid){box.textContent='';box.appendChild(skel(3));api('GET','plateforme/etablissements/'+d.id+'/cursus/'+cid+'/bulletin/').then(function(s){drawSchoolBulletin(box,d,s,f)}).catch(function(x){box.textContent=x.message})}}
+      function load(cid){bulWay='';box.textContent='';box.appendChild(skel(3));api('GET','plateforme/etablissements/'+d.id+'/cursus/'+cid+'/bulletin/').then(function(s){drawSchoolBulletin(box,d,s,f)}).catch(function(x){box.textContent=x.message})}}
     function paneAbo(p){
       var per=null;(d.echeancier||[]).forEach(function(t){if(!per||t.periode_fin>per)per=t.periode_fin});
       var cur=(d.echeancier||[]).filter(function(t){return t.periode_fin===per}),tot=cur.reduce(function(s,t){return s+t.montant},0),reg=cur.reduce(function(s,t){return s+t.regle},0),
@@ -1286,58 +1287,90 @@ dialog.drawer.fiche{width:min(780px,100vw);padding:0 0 24px;background:var(--bg)
     c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
     var url=c.toDataURL('image/png');[0.9,0.8,0.65,0.5].forEach(function(q){if(url.length<=max)return;var j=document.createElement('canvas');j.width=c.width;j.height=c.height;
       var g=j.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,j.width,j.height);g.drawImage(c,0,0);url=j.toDataURL('image/jpeg',q)});return url})}
-  /* Bulletin d'une école (fiche → onglet « Bulletin ») : modifié directement par la plateforme, appliqué dès l'enregistrement */
+  /* Bulletin d'une école (fiche → onglet « Bulletin »), en trois chemins séparés, chacun son onglet :
+     1. Depuis un modèle : l'école a envoyé la photo ou le PDF de son bulletin, la plateforme le reproduit ;
+     2. Personnaliser : la plateforme règle la présentation à la demande de l'école (sans modèle) ;
+     3. Sur mesure : un modèle programmé spécialement pour l'école lui est attribué.
+     Tout ce qui est enregistré s'applique tout de suite aux bulletins de l'école. */
+  var bulWay='';
   function drawSchoolBulletin(box,d,s,dlg){box.textContent='';
-    var U='plateforme/etablissements/'+d.id+'/cursus/'+s.cursus+'/bulletin/',P=bnorm(s.presentation),perso=Object.keys(s.presentation||{}).length>0;
+    var U='plateforme/etablissements/'+d.id+'/cursus/'+s.cursus+'/bulletin/',perso=Object.keys(s.presentation||{}).length>0;
     var st=el('p',null,'small');st.appendChild(el('span',s.modele_sur_mesure?'Modèle sur mesure':perso?'Présentation personnalisée':'Bulletin habituel','tag'+(perso||s.modele_sur_mesure?' ok2':' mute')));
-    st.appendChild(document.createTextNode(' Modèle '+({classique:'Classique',moderne:'Moderne',compact:'Compact'}[s.template]||s.template)+' · '+Object.keys(s.images||{}).length+' image(s)'));box.appendChild(st);
-    // Modèle de bulletin de l'école (photo ou PDF) : envoyé par l'école, ou déposé ici quand l'école l'a transmis autrement
-    box.appendChild(el('h3','Modèle de bulletin de l’école'));
-    if(s.demande&&!s.demande.par_plateforme){var dm=el('p',null,'small warnline');dm.appendChild(document.createTextNode('L’école a envoyé une demande ('+s.demande.statut_label.toLowerCase()+') : vous pouvez la préparer ici et appliquer directement, ou lui envoyer une proposition à valider. '));
-      dm.appendChild(btn('Ouvrir la demande',function(){dlg.close();tab('bulletins');openBulletin(s.demande.id)}));box.appendChild(dm)}
-    else if(s.demande)box.appendChild(el('p','Préparez le bulletin ci-dessous en vous aidant du modèle déposé (bouton « Ouvrir »), vérifiez avec le PDF d’essai, puis « Enregistrer et appliquer ».','small mut'));
-    (s.modeles||[]).slice(0,5).forEach(function(m){var r=el('div',null,'acc'),h=el('div',null,'h'),t=el('div');t.appendChild(el('b',m.fichier_nom));
-      t.appendChild(el('div',(m.par_plateforme?'Déposé par la plateforme':'Envoyé par l’école')+' le '+dt(m.cree)+(m.remarque?' · « '+m.remarque+' »':''),'mut small'));h.appendChild(t);
-      var a=el('div',null,'actions');a.appendChild(el('span',m.statut_label,BSTAT[m.statut]||'tag'));
-      a.appendChild(btn('Ouvrir',function(){apiBlob('GET','plateforme/bulletins/'+m.id+'/fichier/').then(openBlob).catch(function(x){toast(x.message,true)})},'p'));h.appendChild(a);r.appendChild(h);box.appendChild(r)});
-    if(!s.demande){var dp=el('div',null,'acc');dp.appendChild(el('p','L’école vous a envoyé son bulletin par WhatsApp, e-mail… ? Déposez la photo ou le PDF ici (5 Mo au maximum) pour l’avoir sous les yeux et le garder avec ses demandes.','small mut'));
-      var rq=field('Remarque (facultatif)','fb_rq','text','','off',1000);rq.querySelector('input').placeholder='Ex. Reçu par WhatsApp le 28/11, regrouper Lettres et Sciences';dp.appendChild(rq);
-      var mf=el('input');mf.type='file';mf.accept='application/pdf,image/png,image/jpeg,image/webp';mf.hidden=true;mf.setAttribute('aria-label','Choisir le modèle de l’école');
-      var dep=btn('Déposer le modèle de l’école',function(){mf.click()},'p');
-      mf.onchange=function(){var file=mf.files&&mf.files[0];if(!file)return;if(file.size>5*1024*1024){toast('Fichier trop lourd (5 Mo au maximum).',true);return}
-        var fd=new FormData();fd.append('fichier',file);fd.append('remarque',rq.querySelector('input').value);busy(dep,true,'Envoi…');
-        apiForm(U+'modele/',fd).then(function(r){busy(dep,false);toast('Modèle déposé.');bulCount();drawSchoolBulletin(box,d,r,dlg)}).catch(function(x){busy(dep,false);toast(x.message,true)})};
-      dp.appendChild(mf);dp.appendChild(dep);box.appendChild(dp)}
-    box.appendChild(el('h3','Présentation du bulletin'));
-    var tw=el('div'),tl=el('label','Modèle du bulletin'),ts=el('select');tl.htmlFor='fb_tpl';ts.id='fb_tpl';
-    [['classique','Classique'],['moderne','Moderne'],['compact','Compact']].forEach(function(o){var op=el('option',o[1]);op.value=o[0];ts.appendChild(op)});ts.value=s.template;tw.appendChild(tl);tw.appendChild(ts);box.appendChild(tw);
-    var form=el('div');box.appendChild(form);bulForm(form,P,s.matieres,'Les images ci-dessous sont enregistrées dès que vous les choisissez.');
-    // Images : enregistrées une à une, tout de suite
-    box.appendChild(el('h3','Images du bulletin'));var ib=el('div');box.appendChild(ib);
-    function drawImgs(){ib.textContent='';BIMG.forEach(function(k){var r=el('div',null,'acc'),h=el('div',null,'h'),t=el('div');t.appendChild(el('b',k[1]));t.appendChild(el('div',k[2],'mut small'));h.appendChild(t);
-      var a=el('div',null,'actions'),has=!!(s.images||{})[k[0]];a.appendChild(el('span',has?'Présente':'Aucune','tag'+(has?' ok2':' mute')));
-      var fi=el('input');fi.type='file';fi.accept='image/png,image/jpeg,image/webp';fi.hidden=true;fi.setAttribute('aria-label','Choisir '+k[1]);
-      var pick=btn(has?'Remplacer':'Choisir',function(){fi.click()});
-      fi.onchange=function(){var file=fi.files&&fi.files[0];if(!file)return;busy(pick,true,'Envoi…');
-        shrinkImg(file,k[3],k[4],k[5]).then(function(url){var o={};o[k[0]]=url;return api('PATCH',U,{images:o})}).then(function(r){busy(pick,false);s.images=r.images;drawImgs();toast('Image enregistrée : '+k[1].toLowerCase()+'.')})
-          .catch(function(x){busy(pick,false);toast(x&&x.message?x.message:'Cette image n’a pas pu être lue (PNG, JPEG ou WebP).',true)})};
-      a.appendChild(fi);a.appendChild(pick);
-      if(has)a.appendChild(btn('Retirer',function(){var o={};o[k[0]]='';api('PATCH',U,{images:o}).then(function(r){s.images=r.images;drawImgs();toast('Image retirée : '+k[1].toLowerCase()+'.')}).catch(function(x){toast(x.message,true)})},'danger'));
-      h.appendChild(a);r.appendChild(h);ib.appendChild(r)})}
-    drawImgs();
-    // Modèle programmé sur mesure
-    var smw=el('div'),sml=el('label','Modèle programmé sur mesure'),sms=el('select');sml.htmlFor='fb_sm';sms.id='fb_sm';
-    [['','Aucun : modèle choisi ci-dessus']].concat((s.modeles_sur_mesure||[]).map(function(m){return [m.code,m.nom]})).forEach(function(o){var op=el('option',o[1]);op.value=o[0];sms.appendChild(op)});
-    sms.value=s.modele_sur_mesure||'';smw.appendChild(sml);smw.appendChild(sms);box.appendChild(smw);
-    var pv=chk('Prévenir la direction de l’école (notification)',true,function(){});box.appendChild(pv);
-    var row=el('div',null,'dfoot');row.style.justifyContent='flex-start';
-    var essai=btn('PDF d’essai',function(){busy(essai,true,'Création…');apiBlob('POST',U+'essai.pdf',{presentation:P,template:ts.value,modele_sur_mesure:sms.value}).then(function(b){busy(essai,false);openBlob(b)}).catch(function(x){busy(essai,false);toast(x.message,true)})});
-    var raz=btn('Revenir au bulletin habituel',function(){confirmBox('Revenir au bulletin habituel ?','La présentation personnalisée de ce cursus sera retirée (les images et le modèle restent). Les bulletins de l’école reprennent la présentation habituelle.','Revenir',true).then(function(ok){if(!ok)return;
-      api('PATCH',U,{presentation:{},prevenir:pv.querySelector('input').checked}).then(function(r){toast('Bulletin habituel rétabli.');drawSchoolBulletin(box,d,r,dlg)}).catch(function(x){toast(x.message,true)})})},'danger');
-    var save=btn('Enregistrer et appliquer',function(){busy(save,true,'Enregistrement…');
-      api('PATCH',U,{presentation:P,template:ts.value,modele_sur_mesure:sms.value,prevenir:pv.querySelector('input').checked}).then(function(r){busy(save,false);toast('Bulletin de l’école mis à jour : il s’applique tout de suite.');drawSchoolBulletin(box,d,r,dlg)})
-        .catch(function(x){busy(save,false);toast(x.message,true)})},'p');
-    [essai,save].forEach(function(x){row.appendChild(x)});if(perso)row.appendChild(raz);box.appendChild(row)}
+    var smNom=s.modele_sur_mesure?((s.modeles_sur_mesure||[]).filter(function(m){return m.code===s.modele_sur_mesure})[0]||{nom:s.modele_sur_mesure}).nom:'';
+    st.appendChild(document.createTextNode(' '+(smNom?smNom:'Modèle '+({classique:'Classique',moderne:'Moderne',compact:'Compact'}[s.template]||s.template))+' · '+Object.keys(s.images||{}).length+' image(s)'));box.appendChild(st);
+    var WAYS=[['modele','1. Depuis un modèle','Photo ou PDF du bulletin de l’école'],['perso','2. Personnaliser','Régler la présentation'],['mesure','3. Sur mesure','Modèle programmé']];
+    if(!bulWay)bulWay=s.modele_sur_mesure?'mesure':s.demande?'modele':'perso';
+    var bar=el('div',null,'stabs'),pane=el('div');bar.setAttribute('role','tablist');bar.setAttribute('aria-label','Façon de faire le bulletin');
+    WAYS.forEach(function(w){var b=el('button',null,'ftab');b.type='button';b.setAttribute('role','tab');b.id='fbw_'+w[0];b.title=w[2];b.appendChild(document.createTextNode(w[1]));
+      if(w[0]==='modele'&&s.demande)b.appendChild(el('span','1','alert'));if(w[0]==='mesure'&&s.modele_sur_mesure)b.appendChild(el('span','actif','cnt'));
+      b.onclick=function(){bulWay=w[0];show()};bar.appendChild(b)});
+    box.appendChild(bar);box.appendChild(pane);
+    function show(){[].forEach.call(bar.children,function(b){var on=b.id==='fbw_'+bulWay;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});pane.textContent='';
+      (bulWay==='modele'?wayModel:bulWay==='perso'?wayPerso:wayMesure)(pane)}
+    function reload(r){drawSchoolBulletin(box,d,r,dlg)}
+    function notifyBox(p){var pv=chk('Prévenir la direction de l’école (notification)',true,function(){});p.appendChild(pv);return function(){return pv.querySelector('input').checked}}
+    function smWarn(p){if(s.modele_sur_mesure)p.appendChild(el('p','Le modèle sur mesure « '+smNom+' » est attribué à l’école : il remplace la mise en page (onglet 3). Les groupes, titres et images réglés ici restent utilisés par ce modèle.','small warnline'))}
+    // Présentation (groupes, colonnes, titres…), modèle habituel, images, essai et application : partagés par les chemins 1 et 2
+    function editor(p,intro){var P=bnorm(s.presentation);smWarn(p);if(intro)p.appendChild(el('p',intro,'small mut'));
+      var tw=el('div'),tl=el('label','Modèle du bulletin'),ts=el('select');tl.htmlFor='fb_tpl';ts.id='fb_tpl';
+      [['classique','Classique'],['moderne','Moderne'],['compact','Compact']].forEach(function(o){var op=el('option',o[1]);op.value=o[0];ts.appendChild(op)});ts.value=s.template;tw.appendChild(tl);tw.appendChild(ts);p.appendChild(tw);
+      var form=el('div');p.appendChild(form);bulForm(form,P,s.matieres,'Les images ci-dessous sont enregistrées dès que vous les choisissez.');
+      p.appendChild(el('h3','Images du bulletin'));var ib=el('div');p.appendChild(ib);
+      function drawImgs(){ib.textContent='';BIMG.forEach(function(k){var r=el('div',null,'acc'),h=el('div',null,'h'),t=el('div');t.appendChild(el('b',k[1]));t.appendChild(el('div',k[2],'mut small'));h.appendChild(t);
+        var a=el('div',null,'actions'),has=!!(s.images||{})[k[0]];a.appendChild(el('span',has?'Présente':'Aucune','tag'+(has?' ok2':' mute')));
+        var fi=el('input');fi.type='file';fi.accept='image/png,image/jpeg,image/webp';fi.hidden=true;fi.setAttribute('aria-label','Choisir '+k[1]);
+        var pick=btn(has?'Remplacer':'Choisir',function(){fi.click()});
+        fi.onchange=function(){var file=fi.files&&fi.files[0];if(!file)return;busy(pick,true,'Envoi…');
+          shrinkImg(file,k[3],k[4],k[5]).then(function(url){var o={};o[k[0]]=url;return api('PATCH',U,{images:o})}).then(function(r){busy(pick,false);s.images=r.images;drawImgs();toast('Image enregistrée : '+k[1].toLowerCase()+'.')})
+            .catch(function(x){busy(pick,false);toast(x&&x.message?x.message:'Cette image n’a pas pu être lue (PNG, JPEG ou WebP).',true)})};
+        a.appendChild(fi);a.appendChild(pick);
+        if(has)a.appendChild(btn('Retirer',function(){var o={};o[k[0]]='';api('PATCH',U,{images:o}).then(function(r){s.images=r.images;drawImgs();toast('Image retirée : '+k[1].toLowerCase()+'.')}).catch(function(x){toast(x.message,true)})},'danger'));
+        h.appendChild(a);r.appendChild(h);ib.appendChild(r)})}
+      drawImgs();
+      var pv=notifyBox(p),row=el('div',null,'dfoot');row.style.justifyContent='flex-start';
+      var essai=btn('PDF d’essai',function(){busy(essai,true,'Création…');apiBlob('POST',U+'essai.pdf',{presentation:P,template:ts.value,modele_sur_mesure:s.modele_sur_mesure||''}).then(function(b){busy(essai,false);openBlob(b)}).catch(function(x){busy(essai,false);toast(x.message,true)})});
+      var save=btn('Enregistrer et appliquer',function(){busy(save,true,'Enregistrement…');
+        api('PATCH',U,{presentation:P,template:ts.value,prevenir:pv()}).then(function(r){busy(save,false);toast('Bulletin de l’école mis à jour : il s’applique tout de suite.');reload(r)})
+          .catch(function(x){busy(save,false);toast(x.message,true)})},'p');
+      row.appendChild(essai);row.appendChild(save);
+      if(perso)row.appendChild(btn('Revenir au bulletin habituel',function(){confirmBox('Revenir au bulletin habituel ?','La présentation personnalisée de ce cursus sera retirée (les images et le modèle restent). Les bulletins de l’école reprennent la présentation habituelle.','Revenir',true).then(function(ok){if(!ok)return;
+        api('PATCH',U,{presentation:{},prevenir:pv()}).then(function(r){toast('Bulletin habituel rétabli.');reload(r)}).catch(function(x){toast(x.message,true)})})},'danger'));
+      p.appendChild(row)}
+    // 1. Depuis un modèle : déposer ou ouvrir la photo / le PDF de l'école, puis le reproduire
+    function wayModel(p){
+      p.appendChild(el('p','L’école vous a envoyé la photo ou le PDF de son bulletin ? Déposez-le ici, ouvrez-le, puis reproduisez-le en dessous et appliquez.','small mut'));
+      if(s.demande&&!s.demande.par_plateforme){var dm=el('p',null,'small warnline');dm.appendChild(document.createTextNode('L’école a envoyé une demande ('+s.demande.statut_label.toLowerCase()+') : appliquez directement ici, ou ouvrez la demande pour lui envoyer une proposition à valider. '));
+        dm.appendChild(btn('Ouvrir la demande',function(){dlg.close();tab('bulletins');openBulletin(s.demande.id)}));p.appendChild(dm)}
+      (s.modeles||[]).slice(0,5).forEach(function(m){var r=el('div',null,'acc'),h=el('div',null,'h'),t=el('div');t.appendChild(el('b',m.fichier_nom));
+        t.appendChild(el('div',(m.par_plateforme?'Déposé par la plateforme':'Envoyé par l’école')+' le '+dt(m.cree)+(m.remarque?' · « '+m.remarque+' »':''),'mut small'));h.appendChild(t);
+        var a=el('div',null,'actions');a.appendChild(el('span',m.statut_label,BSTAT[m.statut]||'tag'));
+        a.appendChild(btn('Ouvrir',function(){apiBlob('GET','plateforme/bulletins/'+m.id+'/fichier/').then(openBlob).catch(function(x){toast(x.message,true)})},'p'));h.appendChild(a);r.appendChild(h);p.appendChild(r)});
+      if(!s.demande){var dp=el('div',null,'acc');
+        var rq=field('Remarque (facultatif)','fb_rq','text','','off',1000);rq.querySelector('input').placeholder='Ex. Reçu par WhatsApp le 28/11';dp.appendChild(rq);
+        var mf=el('input');mf.type='file';mf.accept='application/pdf,image/png,image/jpeg,image/webp';mf.hidden=true;mf.setAttribute('aria-label','Choisir le modèle de l’école');
+        var dep=btn('Déposer le modèle de l’école (photo ou PDF, 5 Mo au maximum)',function(){mf.click()},'p');
+        mf.onchange=function(){var file=mf.files&&mf.files[0];if(!file)return;if(file.size>5*1024*1024){toast('Fichier trop lourd (5 Mo au maximum).',true);return}
+          var fd=new FormData();fd.append('fichier',file);fd.append('remarque',rq.querySelector('input').value);busy(dep,true,'Envoi…');
+          apiForm(U+'modele/',fd).then(function(r){busy(dep,false);toast('Modèle déposé.');bulCount();reload(r)}).catch(function(x){busy(dep,false);toast(x.message,true)})};
+        dp.appendChild(mf);dp.appendChild(dep);p.appendChild(dp)}
+      if(!(s.modeles||[]).length&&!s.demande)return;
+      p.appendChild(el('h3','Reproduire le modèle'));
+      editor(p,'Groupez les matières, renommez les colonnes et reprenez les titres comme sur le modèle de l’école, puis vérifiez avec le PDF d’essai.')}
+    // 2. Personnaliser : régler la présentation sans modèle
+    function wayPerso(p){editor(p,'L’école vous a demandé un changement (regrouper les matières, retirer une colonne, changer un titre, ajouter son tampon…) ? Faites-le ici, vérifiez avec le PDF d’essai, puis appliquez.')}
+    // 3. Sur mesure : modèle programmé spécialement pour l'école (fichier livré par une mise à jour du serveur)
+    function wayMesure(p){
+      p.appendChild(el('p','Quand le bulletin de l’école est impossible à reproduire avec les réglages (mise en page très particulière), un modèle est programmé spécialement pour elle, puis livré par une mise à jour du serveur : il apparaît alors dans cette liste. Les moyennes ne changent pas et le QR code de vérification reste.','small mut'));
+      var smw=el('div'),sml=el('label','Modèle programmé attribué à l’école'),sms=el('select');sml.htmlFor='fb_sm';sms.id='fb_sm';
+      [['','Aucun : modèles habituels (Classique, Moderne, Compact)']].concat((s.modeles_sur_mesure||[]).map(function(m){return [m.code,m.nom]})).forEach(function(o){var op=el('option',o[1]);op.value=o[0];sms.appendChild(op)});
+      sms.value=s.modele_sur_mesure||'';smw.appendChild(sml);smw.appendChild(sms);p.appendChild(smw);
+      var ds=el('p','','small mut');function desc(){var m=(s.modeles_sur_mesure||[]).filter(function(x){return x.code===sms.value})[0];ds.textContent=m&&m.description?m.description:''}sms.onchange=desc;desc();p.appendChild(ds);
+      var pv=notifyBox(p),row=el('div',null,'dfoot');row.style.justifyContent='flex-start';
+      var essai=btn('PDF d’essai',function(){busy(essai,true,'Création…');apiBlob('POST',U+'essai.pdf',{presentation:s.presentation||{},template:s.template,modele_sur_mesure:sms.value}).then(function(b){busy(essai,false);openBlob(b)}).catch(function(x){busy(essai,false);toast(x.message,true)})});
+      var go=btn('Attribuer ce modèle',function(){busy(go,true,'Attribution…');api('PATCH',U,{modele_sur_mesure:sms.value,prevenir:pv()}).then(function(r){busy(go,false);
+        toast(sms.value?'Modèle attribué : les bulletins de l’école suivent désormais ce modèle.':'Modèle retiré : l’école revient aux modèles habituels.');reload(r)}).catch(function(x){busy(go,false);toast(x.message,true)})},'p');
+      row.appendChild(essai);row.appendChild(go);p.appendChild(row)}
+    show()}
   function openBulletin(id){var c=$('bulcard');c.textContent='';c.appendChild(skel(4));api('GET','plateforme/bulletins/'+id+'/').then(drawBulletinEditor).catch(function(x){c.textContent=x.message})}
   function drawBulletinEditor(d){var c=$('bulcard');c.textContent='';
     var closed=d.statut==='validee'||d.statut==='annulee';
@@ -1358,13 +1391,7 @@ dialog.drawer.fiche{width:min(780px,100vw);padding:0 0 24px;background:var(--bg)
     var mw=el('div'),ml=el('label','Message (facultatif)'),mt=el('textarea');ml.htmlFor='bu_msg';mt.id='bu_msg';mt.rows=2;mt.maxLength=1000;mt.value=d.message||'';mt.placeholder='Ex. Voici votre bulletin, avec vos matières groupées comme sur votre modèle.';mt.style.width='100%';
     mw.appendChild(ml);mw.appendChild(mt);fin.appendChild(mw);
     fin.appendChild(chk('Ce modèle demande un bulletin programmé sur mesure (mise en page impossible avec ces réglages)',d.sur_mesure,function(v){d.sur_mesure=v}));
-    // Modèle programmé sur mesure (fichier écrit par l'équipe, livré par GitHub) : attribué tout de suite à l'école
-    var smw=el('div',null,'acc'),sml=el('label','Modèle programmé attribué à l’école'),sms=el('select');sml.htmlFor='bu_sm';sms.id='bu_sm';
-    [['','Aucun : modèles habituels (Classique, Moderne, Compact)']].concat((d.modeles_sur_mesure||[]).map(function(m){return [m.code,m.nom]})).forEach(function(o){var op=el('option',o[1]);op.value=o[0];sms.appendChild(op)});
-    sms.value=d.modele_sur_mesure||'';smw.appendChild(sml);smw.appendChild(sms);
-    smw.appendChild(el('p','Un modèle programmé remplace la mise en page des bulletins de l’école dès son attribution (les moyennes ne changent pas ; le QR code de vérification reste). Pour un nouveau modèle, faites-le programmer puis mettez le serveur à jour : il apparaîtra dans cette liste.','mut small'));
-    var smb=btn('Attribuer ce modèle',function(){busy(smb,true,'Attribution…');api('PATCH','plateforme/bulletins/'+d.id+'/',{modele_sur_mesure:sms.value,sur_mesure:!!sms.value||!!d.sur_mesure}).then(function(){busy(smb,false);d.modele_sur_mesure=sms.value;toast(sms.value?'Modèle attribué : les bulletins de l’école suivent désormais ce modèle.':'Modèle retiré : l’école revient aux modèles habituels.')}).catch(function(x){busy(smb,false);toast(x.message,true)})});
-    smw.appendChild(smb);fin.appendChild(smw);
+    fin.appendChild(el('p','Pour attribuer un modèle programmé sur mesure : fiche de l’école → onglet « Bulletin » → « 3. Sur mesure ».','mut small'));
     var row=el('div',null,'dfoot');row.style.justifyContent='flex-start';
     var tpl=el('select');tpl.setAttribute('aria-label','Modèle utilisé pour l’essai');
     [['classique','Classique'],['moderne','Moderne'],['compact','Compact']].forEach(function(o){var op=el('option','Essai : '+o[1]);op.value=o[0];tpl.appendChild(op)});tpl.value=d.modele||'classique';
