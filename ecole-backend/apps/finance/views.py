@@ -410,11 +410,18 @@ def _stats(today, user=None):
         students = list(qs.distinct().select_related("school_class", "parent__user", "cursus").order_by("id"))     # dont les élèves à placer
     for s in students:
         first_child.setdefault(s.parent_id, s.pk)
+    # Inscriptions de chaque personne et tarifs lus en une fois (sinon une requête par élève), dans l'ordre de Student.inscriptions()
+    ins: dict[int, list[Student]] = {s.pk: [s] for s in students}
+    with cursus_context(None):
+        for s in Student.objects.filter(principal__isnull=False).select_related("cursus", "school_class").order_by("principal_id", "id"):
+            if s.principal_id in ins:
+                ins[s.principal_id].append(s)
+    book = fees.TarifBook()
     rows = []
     for s in students:
         d = min(100, pct) if pct and first_child[s.parent_id] != s.pk else 0
         rows.append((s, fees.account(s, today, paid=paid.get(s.pk, 0), pct=d, dates=dates, tranches=tranches,
-                                         report=reports.get(s.pk, 0), report_date=report_date)))
+                                         report=reports.get(s.pk, 0), report_date=report_date, inscriptions=ins[s.pk], tarif_for=book)))
     return rows
 
 
@@ -436,7 +443,8 @@ class OverviewView(APIView):
         by_month: dict[str, int] = defaultdict(int)
         by_mode: dict[str, int] = defaultdict(int)
         collected = 0
-        for date, mode, amount in Payment.objects.filter(status="confirme").values_list("date", "mode", "amount"):
+        # Comme l'attendu : l'année scolaire en cours seulement
+        for date, mode, amount in Payment.objects.filter(status="confirme", year=SchoolYear.get_current()).values_list("date", "mode", "amount"):
             collected += amount
             by_month[date.strftime("%Y-%m")] += amount
             by_mode[mode] += amount

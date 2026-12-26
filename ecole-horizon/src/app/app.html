@@ -64,7 +64,7 @@
         </form>
         } @else {
         <form class="auth-form" (ngSubmit)="saveReset()">
-          <div class="auth-head"><h2>Nouveau mot de passe</h2><p class="muted">Choisissez un mot de passe personnel d’au moins 6 caractères.</p></div>
+          <div class="auth-head"><h2>Nouveau mot de passe</h2><p class="muted">Choisissez un mot de passe personnel d’au moins 8 caractères, difficile à deviner.</p></div>
           <label class="field"><span>Nouveau mot de passe</span><input name="rp" type="password" [(ngModel)]="resetPw" autocomplete="new-password" /></label>
           <label class="field"><span>Confirmer le mot de passe</span><input name="rp2" type="password" [(ngModel)]="resetPw2" autocomplete="new-password" /></label>
           @if (resetErr()) { <div class="banner bad" role="alert">{{ resetErr() }}</div> }
@@ -93,7 +93,8 @@
   <main class="login single">
     <form class="card pad login-card" (ngSubmit)="savePw()">
       <h2>Choisissez votre mot de passe</h2>
-      <p class="small muted">C’est votre première connexion, ou votre mot de passe a été réinitialisé. Choisissez un mot de passe personnel d’au moins 6 caractères.</p>
+      @if (store.minPassword() === 6) { <p class="small muted">C’est votre première connexion, ou votre mot de passe a été réinitialisé. Choisissez un mot de passe personnel d’au moins 6 caractères.</p> }
+      @else { <p class="small muted">C’est votre première connexion, ou votre mot de passe a été réinitialisé. Choisissez un mot de passe personnel d’au moins 8 caractères.</p> }
       <label class="field"><span>Nouveau mot de passe</span><input name="a" type="password" [(ngModel)]="newPw" autocomplete="new-password" /></label>
       <label class="field"><span>Confirmer</span><input name="b" type="password" [(ngModel)]="newPw2" autocomplete="new-password" /></label>
       @if (pwError()) { <div class="banner bad" role="alert">{{ pwError() }}</div> }

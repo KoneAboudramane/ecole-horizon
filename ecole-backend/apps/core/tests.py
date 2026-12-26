@@ -23,8 +23,8 @@ def test_key_separations_of_duties(users):
     assert has_perm(users["fondateur"], "pay.read") and has_perm(users["directeur"], "pay.read")
     # seul le directeur valide une sanction grave
     assert [r for r in ROLES if has_perm(users[r], "discipline.validate")] == ["directeur"]
-    # seuls le secrétariat et le service informatique gèrent les comptes
-    assert [r for r in ROLES if has_perm(users[r], "accounts")] == ["admin", "informatique"]
+    # le fondateur, le secrétariat et le service informatique gèrent les comptes (chacun dans ses limites : apps.accounts.autorite)
+    assert [r for r in ROLES if has_perm(users[r], "accounts")] == ["fondateur", "admin", "informatique"]
 
 
 def test_inactive_user_has_no_permission(users):

@@ -209,7 +209,7 @@ export class MatieresPage {
     <ng-template #uRow let-u>
           <tr><td><div class="row"><app-avatar [name]="u.name" [size]="28" /><div><span class="cell-main">{{ u.name }}</span>@if (isStaff(u.role)) { <div class="tiny" [class.muted]="u.email">@if (u.email) { {{ u.email }} } @else { <span class="pill warn">E-mail manquant</span> }</div> }</div></div></td><td>{{ roleName(u) }}@if (multiCursus() && scoped(u.role)) { <div class="tiny muted">{{ s.cursusLabel(u) }}</div> }</td><td><code>{{ u.username }}</code></td>
             <td>@if (!u.active) { <span class="pill bad">Désactivé</span> } @else if (u.mustChange) { <span class="pill warn">Mot de passe provisoire</span> } @else { <span class="pill ok">Actif</span> }</td>
-            <td class="right nowrap">@if (locked(u.role)) { <span class="tiny muted">Géré par la direction</span> } @else { @if (isStaff(u.role)) { <button class="btn sm" (click)="openMail(u.id)">E-mail</button> } @if (s.apiMode() && isStaff(u.role) && u.id !== s.userId()) { <button class="btn sm" (click)="openRole(u.id)">Rôle</button> } <button class="btn sm" (click)="reset(u.id)">Réinitialiser</button> <button class="btn sm" [class.danger]="u.active" (click)="toggle(u.id)">{{ u.active ? 'Désactiver' : 'Réactiver' }}</button> }</td></tr>
+            <td class="right nowrap">@if (locked(u)) { <span class="tiny muted">Géré par le fondateur</span> } @else { @if (isStaff(u.role)) { <button class="btn sm" (click)="openMail(u.id)">E-mail</button> } @if (s.apiMode() && isStaff(u.role) && u.id !== s.userId()) { <button class="btn sm" (click)="openRole(u.id)">Rôle</button> } <button class="btn sm" (click)="reset(u.id)">Réinitialiser</button> <button class="btn sm" [class.danger]="u.active" (click)="toggle(u.id)">{{ u.active ? 'Désactiver' : 'Réactiver' }}</button> }</td></tr>
     </ng-template>
   </div>
   @if (all()) { <app-list-modal title="Comptes utilisateurs" [items]="list()" [head]="uHead" [row]="uRow" [text]="userText" [cols]="5" [hover]="true"
@@ -225,7 +225,7 @@ export class MatieresPage {
           @if (s.apiMode() && rs.choices().length) {
             <label class="field"><span>Rôle</span><select [ngModel]="nf.roleId" (ngModelChange)="pickRole($event)" name="r">@for (c of choices(); track c.id) { <option [ngValue]="c.id">{{ c.label }}</option> }</select></label>
           } @else {
-          <label class="field"><span>Rôle</span><select [(ngModel)]="nf.role" name="r"><option value="enseignant">Enseignant</option><option value="educateur">Éducateur</option><option value="comptable">Comptable</option><option value="admin">Secrétariat</option>@if (!isIt()) { <option value="directeur">Directeur</option><option value="fondateur">Fondateur</option> }<option value="informatique">Informatique (facultatif)</option></select></label>
+          <label class="field"><span>Rôle</span><select [(ngModel)]="nf.role" name="r"><option value="enseignant">Enseignant</option><option value="educateur">Éducateur</option><option value="comptable">Comptable</option><option value="admin">Secrétariat</option>@if (s.role() === 'fondateur') { <option value="directeur">Directeur</option><option value="fondateur">Fondateur</option> }<option value="informatique">Informatique (facultatif)</option></select></label>
           }
           @if (multiCursus() && scoped(nf.role)) {
             <label class="field"><span>Cursus</span><select [(ngModel)]="nf.cursus" name="cu">
@@ -285,9 +285,9 @@ export class ComptesPage {
   /** Périmètre proposé selon le rôle : le cursus affiché pour un directeur, un éducateur ou un rôle de l'école ; tous pour les autres. */
   defaultCursus(role: string): string { return ['directeur', 'educateur', 'personnel'].includes(role) || !this.s.seesAllCursus() ? this.s.cursusId() : ''; }
   readonly rs = inject(Roles);
-  /** Rôles proposés : ceux de l'école, sans ceux que le service informatique ne gère pas ; l'informatique, facultative, en fin de liste. */
+  /** Rôles proposés : ceux que la personne connectée a le droit de donner (choisis par le serveur) ; l'informatique, facultative, en fin de liste. */
   choices = computed(() => {
-    const list = this.rs.choices().filter((c) => !this.isIt() || (c.base !== 'directeur' && c.base !== 'fondateur'));
+    const list = this.rs.choices();
     const it = (c: { base: string }) => c.base === 'informatique';
     return [...list.filter((c) => !it(c)), ...list.filter(it).map((c) => ({ ...c, label: `${c.label} (facultatif)` }))];
   });
@@ -304,9 +304,8 @@ export class ComptesPage {
     if (!r.ok) return void this.chg.set({ ...c, error: r.error ?? '' });
     this.chg.set(null); this.s.toast('Rôle modifié.');
   }
-  isIt = computed(() => this.s.role() === 'informatique');
-  /** Le service informatique ne gère pas les comptes de la direction ni du fondateur. */
-  locked(role: Role): boolean { return this.isIt() && (role === 'directeur' || role === 'fondateur'); }
+  /** Compte que la personne connectée ne gère pas : direction (réservée au fondateur) ou droits plus étendus que les siens. Le serveur décide. */
+  locked(u: User): boolean { return u.manageable !== undefined ? !u.manageable : this.s.role() !== 'fondateur' && (u.role === 'directeur' || u.role === 'fondateur'); }
   constructor() { const p = this.s.param(); const t = p ? this.s.teacherById().get(p) : null; if (t) this.q.set(t.name); if (this.s.apiMode()) void this.rs.loadChoices(); }
   list = computed(() => { const t = this.q().trim().toLowerCase(); return this.s.users().filter((u) => (!this.role() || u.role === this.role()) && (!t || `${u.name} ${u.username}`.toLowerCase().includes(t))); });
   page = computed(() => this.list().slice(0, this.shown()));

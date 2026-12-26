@@ -82,7 +82,7 @@ def validate(raw, subject_codes: set[str]) -> dict:
     cols = raw.get("colonnes") or {}
     if not isinstance(cols, dict) or set(cols) - set(COLONNES):
         raise ValueError("Colonne du bulletin inconnue.")
-    for k, c in cols.items():
+    for c in cols.values():
         if not isinstance(c, dict) or len(str(c.get("titre") or "").strip()) > LIMITES["titre_col"]:
             raise ValueError(f"Titre de colonne trop long ({LIMITES['titre_col']} caractères au plus).")
     if any(len(str(x or "").strip()) > LIMITES["signature"] for x in (raw.get("signatures") or [])):

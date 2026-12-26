@@ -49,7 +49,7 @@ def test_teacher_sees_the_cursus_of_its_classes(two, users, login):
 
 
 def test_account_created_in_a_cursus_and_scope_rules(two, users, login):
-    adm = login(users["admin"])
+    adm = login(users["fondateur"])      # lui seul crée un directeur ; le comptable a des droits que le secrétariat n'a pas
     h = {"HTTP_X_CURSUS": str(two["ar"].pk)}
     r = adm.post(U, {"name": "M. Haidara", "role": "directeur", "username": "dir.arabe", "email": "dir.ar@ecole.test"}, format="json", **h)
     assert r.status_code == 201 and r.json()["user"]["cursus"] == [two["ar"].pk]                 # directeur : le cursus où on le crée
@@ -67,8 +67,8 @@ def test_account_created_in_a_cursus_and_scope_rules(two, users, login):
     assert d.post(U, {"name": "Y", "role": "educateur", "username": "edu.y", "email": "y@ecole.test"}, format="json").json()["user"]["cursus"] == [two["ar"].pk]
     assert d.post(f"{U}{users['directeur'].pk}/toggle-active/").status_code in (403, 404)
     assert users["directeur"].pk not in [u["id"] for u in d.get(U).json()["results"]]
-    r = login(users["admin"]).patch(f"{U}{dar.pk}/", {"cursus": []}, format="json")
-    assert r.status_code == 200, r.json()                                                            # le secrétariat élargit son périmètre
+    r = login(users["fondateur"]).patch(f"{U}{dar.pk}/", {"cursus": []}, format="json")
+    assert r.status_code == 200, r.json()                                                            # le fondateur élargit son périmètre
     assert names(login(dar)) == ["Cursus français", "Cursus arabe"]
 
 

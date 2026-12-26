@@ -1,4 +1,5 @@
 {% extends "admin/base.html" %}
+{% load static %}
 {% block extrahead %}{{ block.super }}
-<script>try{if(!localStorage.getItem("theme"))localStorage.setItem("theme","light")}catch(e){}</script>
+<script src="{% static 'ecole/admin-theme.js' %}"></script>
 {% endblock %}

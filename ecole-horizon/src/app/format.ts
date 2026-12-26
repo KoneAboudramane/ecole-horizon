@@ -126,7 +126,9 @@ export function nombreEnLettres(value: number): string {
 }
 
 export function csvEscape(v: unknown): string {
-  const s = v === null || v === undefined ? '' : String(v);
+  let s = v === null || v === undefined ? '' : String(v);
+  // Excel lirait comme une formule un texte qui commence par = + - @ : l'apostrophe l'en empêche (un nombre ou un téléphone reste tel quel)
+  if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d\s.,()-]+$/.test(s)) s = "'" + s;
   return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 

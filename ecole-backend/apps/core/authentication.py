@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
@@ -5,6 +6,8 @@ from .permissions import perms_for
 from .tenancy import NO_SCHOOL, set_current, set_cursus
 
 
+PROVISOIRE_ALLOWED = ("auth/", "me/", "public/", "health/")
+PROVISOIRE = "Choisissez d’abord votre mot de passe personnel : le mot de passe provisoire ne donne accès à rien d’autre."
 READ_ONLY_ALLOWED = ("auth/", "me/password/")
 LECTURE_SEULE = "L’abonnement de l’école est échu : l’école est en lecture seule jusqu’au paiement. Contactez l’administration de la plateforme."
 
@@ -27,6 +30,10 @@ class TenantJWTAuthentication(JWTAuthentication):
         if res is None:
             return None
         user = res[0]
+        # Mot de passe provisoire : rien d'autre n'est ouvert tant que la personne n'a pas choisi le sien.
+        if user.must_change_password and not settings.DEMO_INSTANCE and not request.path.split("/api/v1/", 1)[-1].startswith(PROVISOIRE_ALLOWED):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied(PROVISOIRE)
         if user.etablissement_id:
             if not user.etablissement.actif:
                 from rest_framework.exceptions import AuthenticationFailed

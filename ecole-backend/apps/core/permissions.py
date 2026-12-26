@@ -25,7 +25,7 @@ ROLE_LABELS = {
 STAFF_ROLES = ["fondateur", "directeur", "admin", "enseignant", "educateur", "comptable", "informatique", "personnel"]
 
 PERMS: dict[str, set[str]] = {
-    "fondateur": {"pay.read", "tarifs.write", "journal", "stats.academic", "stats.finance", "stats.vie", "roles.manage"},
+    "fondateur": {"accounts", "pay.read", "tarifs.write", "journal", "stats.academic", "stats.finance", "stats.vie", "roles.manage"},
     "directeur": {
         "subjects.write", "settings", "publish", "conseil", "bulletins.gen", "justifs", "discipline",
         "discipline.validate", "pay.read", "annonces.write", "journal", "grades.locked", "decisions.write",

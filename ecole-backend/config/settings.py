@@ -66,6 +66,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.core.middleware.ContentSecurityMiddleware",
     "apps.core.middleware.TenantMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
@@ -142,6 +143,12 @@ STORAGES = {
 # Site Angular servi par Django (WhiteNoise) sur la même adresse que l'API : hébergement à une seule adresse (O2switch).
 # Dossier des fichiers compilés, sans .git (copié par les scripts O2switch). Vide : le site est servi ailleurs (Caddy…).
 ECOLE_SITE_ROOT = env("ECOLE_SITE_ROOT", default="")
+# Politique de sécurité du contenu : le navigateur n'exécute que les scripts des fichiers du site, jamais un script glissé dans une page.
+# (Styles « inline » nécessaires à Angular ; polices de Google Fonts ; data: et blob: pour les images et documents préparés dans la page.)
+# La même politique est dans ecole-deploy/Caddyfile et ecole-deploy/o2switch/site/.htaccess : les garder identiques.
+SITE_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; "
+            "img-src 'self' data: blob: https:; connect-src 'self' data: blob: https:; worker-src 'self'; frame-src 'self' blob:; object-src 'self' blob:; "
+            "base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
 if ECOLE_SITE_ROOT:
     WHITENOISE_ROOT = ECOLE_SITE_ROOT
     WHITENOISE_INDEX_FILE = True  # « / » sert index.html
@@ -153,7 +160,9 @@ if ECOLE_SITE_ROOT:
         headers["Referrer-Policy"] = "same-origin"
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         nom = url.rsplit("/", 1)[-1]
-        if nom in ("", "index.html", "plateforme.html", "verifier.html", "config.js", "sw-push.js", "manifest.webmanifest"):
+        if nom == "" or nom.endswith(".html"):
+            headers["Content-Security-Policy"] = SITE_CSP
+        if nom in ("", "index.html", "plateforme.html", "plateforme.js", "verifier.html", "verifier.js", "config.js", "sw-push.js", "manifest.webmanifest"):
             headers["Cache-Control"] = "no-cache"  # toujours la dernière version après une mise à jour
 
     WHITENOISE_ADD_HEADERS_FUNCTION = _entetes_site
@@ -175,6 +184,7 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=env.int("REFRESH_TOKEN_DAYS", default=1)),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+    "CHECK_REVOKE_TOKEN": True,   # un jeton émis avant un changement de mot de passe est refusé aussitôt
     "UPDATE_LAST_LOGIN": True,
 }
 

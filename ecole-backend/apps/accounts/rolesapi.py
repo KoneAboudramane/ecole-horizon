@@ -171,4 +171,7 @@ class RoleChoices(APIView):
         from apps.core.permissions import has_perm
         if not (has_perm(request.user, "accounts") or has_perm(request.user, "roles.manage")):
             return Response({"detail": "Vous n’avez pas le droit d’effectuer cette action."}, status=403)
-        return Response([{"id": r.pk, "key": r.key, "label": r.label, "base": r.base} for r in Role.objects.exclude(base__in=LOCKED_ROLES)])
+        from .autorite import refusal_for_role
+        u = request.user
+        return Response([{"id": r.pk, "key": r.key, "label": r.label, "base": r.base} for r in Role.objects.exclude(base__in=LOCKED_ROLES)
+                         if not has_perm(u, "accounts") or refusal_for_role(u, r.base, r) is None])

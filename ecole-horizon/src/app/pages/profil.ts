@@ -59,8 +59,9 @@ const MAX_FILE = 6 * 1024 * 1024;
           <h2 style="margin-bottom:12px">Informations personnelles</h2>
           <div class="stack-form">
             <label class="field"><span>Nom complet</span>
-              <input name="nm" [(ngModel)]="name" [readonly]="u.role === 'eleve'" autocomplete="name" />
+              <input name="nm" [(ngModel)]="name" [readonly]="!staff()" autocomplete="name" />
               @if (u.role === 'eleve') { <span class="tiny muted">Le nom de l’élève est celui de son dossier scolaire ; il est modifié par le secrétariat.</span> }
+              @if (u.role === 'parent') { <span class="tiny muted">Votre nom figure sur les reçus et le dossier de votre enfant ; il est modifié par le secrétariat.</span> }
             </label>
             <label class="field"><span>Téléphone</span><input name="ph" type="tel" [(ngModel)]="phone" autocomplete="tel" inputmode="tel" /></label>
             <label class="field"><span>{{ staff() ? 'Adresse e-mail' : 'Adresse e-mail (facultatif)' }}</span><input name="em" type="email" [(ngModel)]="email" autocomplete="email" [readonly]="staff()" />@if (staff()) { <span class="tiny muted">Cette adresse est gérée par l’administration de l’école (elle sert à réinitialiser votre mot de passe). Pour la changer, adressez-vous au secrétariat.</span> }</label>
@@ -156,14 +157,14 @@ export class ProfilPage {
     const p = this.next;
     if (!p) return 0;
     let n = 0;
-    if (p.length >= 6) n++;
+    if (p.length >= this.s.minPassword()) n++;
     if (p.length >= 9 && /[a-zA-Z]/.test(p) && /\d/.test(p)) n++;
     if (p.length >= 11 && /[A-Z]/.test(p) && /[a-z]/.test(p) && /\d/.test(p)) n++;
     return Math.max(n, 1);
   }
   strengthText(): string {
     const n = this.next ? this.strength() : 0;
-    return n === 0 ? 'Au moins 6 caractères.' : n === 1 ? 'Mot de passe faible : ajoutez des chiffres et des lettres.' : n === 2 ? 'Mot de passe correct.' : 'Mot de passe solide.';
+    return n === 0 || this.next.length < this.s.minPassword() ? (this.s.minPassword() === 6 ? 'Au moins 6 caractères.' : 'Au moins 8 caractères.') : n === 1 ? 'Mot de passe faible : ajoutez des chiffres et des lettres.' : n === 2 ? 'Mot de passe correct.' : 'Mot de passe solide.';
   }
   async savePw(): Promise<void> {
     const r = await this.s.changeOwnPasswordAsync(this.cur, this.next, this.again);

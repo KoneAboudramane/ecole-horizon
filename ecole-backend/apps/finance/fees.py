@@ -112,25 +112,40 @@ def complement_of(t: Tarif | None) -> int:
     return 0 if t is None else t.complement if t.complement is not None else t.ins + t.sco
 
 
-def forfait(student: Student) -> tuple[Student, Student, list[dict]]:
+class TarifBook:
+    """Tarifs de tous les cursus, lus une seule fois : pour calculer d'un coup les comptes de toute l'école."""
+
+    def __init__(self):
+        self.by: dict[tuple, Tarif] = {}
+        with cursus_context(None):
+            for t in Tarif.objects.order_by("pk"):
+                self.by.setdefault((t.cursus_id, t.level), t)
+
+    def __call__(self, student: Student) -> Tarif | None:
+        return self.by.get((student.cursus_id, student.current_level)) if student.cursus_id else tarif_of(student)
+
+
+def forfait(student: Student, inscriptions: list[Student] | None = None, tarif_for=None) -> tuple[Student, Student, list[dict]]:
     """Forfait global d'une personne inscrite dans plusieurs cursus : (inscription qui porte le compte, inscription payée au tarif
     complet, compléments des autres cursus suivis). Le tarif complet est celui du cursus principal ; si l'élève l'a quitté mais
     suit encore un autre cursus, c'est celui de cet autre cursus."""
     root = student.principal or student
-    ins = list(root.inscriptions())
+    tarif_for = tarif_for or tarif_of
+    ins = list(root.inscriptions()) if inscriptions is None else inscriptions
     enrolled = [s for s in ins if s.active or s.sortie == "placer"]
     main = root if not enrolled or any(s.pk == root.pk for s in enrolled) else enrolled[0]
-    extras = [{"cursus": s.cursus.nom if s.cursus_id else "", "level": s.current_level, "amount": complement_of(tarif_of(s))}
+    extras = [{"cursus": s.cursus.nom if s.cursus_id else "", "level": s.current_level, "amount": complement_of(tarif_for(s))}
               for s in enrolled if s.pk != main.pk]
     return root, main, extras
 
 
-def account(student: Student, today: date, *, paid: int | None = None, pct: int | None = None, tarif=None, dates=None, tranches=None, report: int | None = None, report_date=None) -> dict:
+def account(student: Student, today: date, *, paid: int | None = None, pct: int | None = None, tarif=None, dates=None, tranches=None, report: int | None = None, report_date=None,
+            inscriptions: list[Student] | None = None, tarif_for=None) -> dict:
     """Situation financière d'un élève : lignes, total, payé, solde, retard, remise. École à plusieurs cursus : un seul compte par
     personne (porté par l'inscription principale), avec le forfait global de tous ses cursus (`cursus_detail`)."""
-    root, main, extras = forfait(student)
+    root, main, extras = forfait(student, inscriptions, tarif_for)
     with cursus_context(root.cursus_id):
-        tarif = tarif if tarif is not None else tarif_of(main)
+        tarif = tarif if tarif is not None else (tarif_for or tarif_of)(main)
         dates = dates if dates is not None else fee_dates()
         pct = sibling_pct(root) if pct is None else pct
         paid = paid_total(root) if paid is None else paid

@@ -94,7 +94,7 @@ class EvaluationList(generics.ListCreateAPIView):
 
     def get_queryset(self):
         u, p = self.request.user, self.request.query_params
-        qs = Evaluation.objects.select_related("teacher__user")
+        qs = Evaluation.objects.select_related("teacher__user", "term")
         if u.role in ("parent", "eleve"):
             ids = visible_students(u).values_list("school_class_id", flat=True)
             qs = qs.filter(school_class_id__in=ids, published=True)
@@ -571,9 +571,9 @@ class StudentGradesView(APIView):
                                       "value": float(vals[e.pk]) if e.pk in vals else None} for e in evs]})
 
 
-def _class_payload(cl, term, only_pub, cfg, *, students=None, subjects=None, general=True):
+def _class_payload(cl, term, only_pub, cfg, *, students=None, subjects=None, general=True, lot=None):
     """Statistiques d'une classe, restreintes à ce que la personne a le droit de voir."""
-    out = calc.compute_class(cl, term, only_published=only_pub, compo_weight=float(cfg.compo_weight))
+    out = calc.compute_class(cl, term, only_published=only_pub, compo_weight=float(cfg.compo_weight), lot=lot)
     res = {}
     for sid, r in out["results"].items():
         if students is not None and sid not in students:
@@ -621,7 +621,7 @@ class OverviewView(APIView):
                 evs = evs | Evaluation.objects.filter(school_class_id=c, subject_id__in=sbs, term=term)
         else:
             raise PermissionDenied()
-        evs = list(evs.select_related("teacher__user").order_by("date", "pk"))
+        evs = list(evs.select_related("teacher__user", "term").order_by("date", "pk"))
         ev_ids = [e.pk for e in evs]
         gq = Grade.objects.filter(evaluation_id__in=ev_ids)
         if kid_ids is not None:
@@ -642,13 +642,15 @@ class OverviewView(APIView):
             council = [{"student": st, "text": t} for st, t in cq.values_list("student_id", "text")]
 
         stats = {}
-        for cl in SchoolClass.objects.filter(pk__in=class_ids):
-            entry = {"pub": _class_payload(cl, term, True, cfg, students=kid_ids)}
+        classes = list(SchoolClass.objects.filter(pk__in=class_ids))
+        lot = calc.Lot(classes, term)      # données de toutes les classes lues une seule fois
+        for cl in classes:
+            entry = {"pub": _class_payload(cl, term, True, cfg, students=kid_ids, lot=lot)}
             if not family:
                 restrict = None if full else subj_of.get(cl.pk, set())
-                entry["all"] = _class_payload(cl, term, False, cfg, subjects=restrict, general=full)
+                entry["all"] = _class_payload(cl, term, False, cfg, subjects=restrict, general=full, lot=lot)
                 if not full:
-                    entry["pub"] = _class_payload(cl, term, True, cfg, subjects=restrict, general=False)
+                    entry["pub"] = _class_payload(cl, term, True, cfg, subjects=restrict, general=False, lot=lot)
             stats[str(cl.pk)] = entry
         return Response({"term": term.code, "locked": term.locked, "evaluations": EvaluationSerializer(evs, many=True).data,
                          "grades": grades, "appreciations": appreciations, "council": council, "stats": stats})

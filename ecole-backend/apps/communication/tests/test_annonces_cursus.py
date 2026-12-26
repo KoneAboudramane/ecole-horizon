@@ -5,7 +5,6 @@ import pytest
 from apps.academics.models import Cursus, Level, SchoolClass, bootstrap_cursus
 from apps.core.tenancy import cursus_context
 from apps.notifications.models import Notification
-from apps.students.models import Student
 
 pytestmark = pytest.mark.django_db
 A = "/api/v1/announcements/"

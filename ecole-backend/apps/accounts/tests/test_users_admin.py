@@ -7,10 +7,10 @@ URL = "/api/v1/users/"
 
 
 @pytest.mark.parametrize("role,allowed", [
-    ("admin", True), ("informatique", True), ("directeur", False), ("fondateur", False), ("comptable", False),
+    ("admin", True), ("informatique", True), ("directeur", False), ("fondateur", True), ("comptable", False),
     ("enseignant", False), ("educateur", False), ("parent", False), ("eleve", False),
 ])
-def test_only_secretariat_manages_accounts(users, login, role, allowed):
+def test_who_manages_accounts(users, login, role, allowed):
     c = login(users[role])
     assert (c.get(URL).status_code == 200) is allowed
     r = c.post(URL, {"name": "Nouvel Agent", "role": "enseignant", "username": "agent1", "email": "agent1@ecole.test"}, format="json")
@@ -19,7 +19,7 @@ def test_only_secretariat_manages_accounts(users, login, role, allowed):
 
 def test_create_staff_returns_temporary_password_once(users, login, client):
     c = login(users["admin"])
-    r = c.post(URL, {"name": "Koffi Yao", "role": "comptable", "username": "kyao", "email": "kyao@ecole.test", "phone": "05 00 00 00 00"}, format="json")
+    r = c.post(URL, {"name": "Koffi Yao", "role": "educateur", "username": "kyao", "email": "kyao@ecole.test", "phone": "05 00 00 00 00"}, format="json")
     assert r.status_code == 201
     pwd = r.data["credentials"]["password"]
     assert len(pwd) >= 8 and r.data["user"]["must_change_password"] is True
@@ -68,7 +68,7 @@ def test_toggle_active_but_never_self(users, login, make_user):
 def test_admin_update_cannot_change_own_role_or_pupil_role(users, login, make_user):
     kid = make_user("eleve", username="kid")
     c = login(users["admin"])
-    assert c.patch(f"{URL}{users['admin'].pk}/", {"role": "directeur"}, format="json").status_code == 400
+    assert c.patch(f"{URL}{users['admin'].pk}/", {"role": "educateur"}, format="json").status_code == 400
     assert c.patch(f"{URL}{kid.pk}/", {"role": "enseignant"}, format="json").status_code == 400
     ens = make_user("enseignant", username="ens3")
     r = c.patch(f"{URL}{ens.pk}/", {"role": "educateur", "name": "Nouveau Nom"}, format="json")

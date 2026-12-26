@@ -66,5 +66,6 @@ def school(db, make_user):
     b = enroll_student(nom="Bah", prenoms="Ali", sexe="M", naissance="2013-02-02", lieu="", school_class=c, parent_name="M. Bah", parent_phone="0202020202")
     for u in (a.student.user, b.student.user, a.student.parent.user, b.student.parent.user):
         u.set_password("secret1")
+        u.must_change_password = False   # la famille a déjà choisi son mot de passe
         u.save()
     return dict(c=c, prof=prof, hors=hors, A=a.student, B=b.student)

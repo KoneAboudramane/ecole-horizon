@@ -39,9 +39,12 @@ def test_founder_creates_custom_role_and_assigns_it(make_user, login, client):
     assert r.status_code == 201, r.data
     rid = r.data["id"]
     assert r.data["base"] == "personnel" and r.data["key"] == "econome"
-    # compte créé avec ce rôle (par le secrétariat)
+    # le secrétariat n'a pas les droits d'argent : il ne peut pas les donner ; le fondateur, si
+    body = {"name": "Mme Diallo", "role_id": rid, "username": "econome1", "email": "e@x.ci"}
     make_user("admin", username="secr")
     login(User.objects.get(username="secr"))
+    assert client.post("/api/v1/users/", body, format="json").status_code == 403
+    login(User.objects.get(username="fondateur"))
     c = client.post("/api/v1/users/", {"name": "Mme Diallo", "role_id": rid, "username": "econome1", "email": "e@x.ci"}, format="json")
     assert c.status_code == 201, c.data
     u = User.objects.get(username="econome1")
@@ -111,22 +114,19 @@ def test_role_in_use_cannot_be_deleted(make_user, login, client):
 
 def test_last_manager_cannot_be_removed(make_user, login, client):
     f = make_user("fondateur")
+    f2 = make_user("fondateur", username="fondateur2")
     make_user("admin", username="secr")
     login(User.objects.get(username="secr"))
-    # le fondateur est le seul à gérer les rôles : on ne peut pas le désactiver
-    r = client.post(f"/api/v1/users/{f.pk}/toggle-active/")
-    assert r.status_code == 400 and "gérer les rôles" in r.data["detail"]
-    # avec un délégué actif, c'est possible
-    give("informatique", "roles.manage")
-    make_user("informatique", username="it")
-    assert client.post(f"/api/v1/users/{f.pk}/toggle-active/").status_code == 200
+    assert client.post(f"/api/v1/users/{f.pk}/toggle-active/").status_code == 403     # le secrétariat ne touche pas au fondateur
+    login(f)
+    assert client.post(f"/api/v1/users/{f.pk}/toggle-active/").status_code == 400     # ni le fondateur à son propre accès
+    assert client.post(f"/api/v1/users/{f2.pk}/toggle-active/").status_code == 200    # il reste quelqu'un pour gérer les rôles
 
 
 def test_change_account_role_by_role_id(make_user, login, client):
     make_user("fondateur")
     t = make_user("enseignant", username="prof")
-    make_user("admin", username="secr")
-    login(User.objects.get(username="secr"))
+    login(User.objects.get(username="fondateur"))
     cid = role_of("comptable").pk
     r = client.patch(f"/api/v1/users/{t.pk}/", {"role_id": cid}, format="json")
     assert r.status_code == 200, r.data

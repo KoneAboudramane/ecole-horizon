@@ -19,12 +19,20 @@ class UserSerializer(serializers.ModelSerializer):
     permissions = serializers.ListField(source="permissions_list", child=serializers.CharField(), read_only=True)
     etablissement = serializers.SerializerMethodField()
     platform_admin = serializers.BooleanField(source="is_platform_admin", read_only=True)
+    gerable = serializers.SerializerMethodField(help_text="Dans la liste des comptes : la personne connectée peut-elle gérer ce compte ?")
 
     class Meta:
         model = User
         fields = ["id", "username", "name", "role", "role_id", "role_label", "phone", "email", "lang", "photo",
-                  "must_change_password", "is_active", "permissions", "etablissement", "platform_admin", "cursus"]
+                  "must_change_password", "is_active", "permissions", "etablissement", "platform_admin", "cursus", "gerable"]
         read_only_fields = fields
+
+    def get_gerable(self, obj) -> bool:
+        actor = self.context.get("actor")
+        if actor is None:
+            return True
+        from .autorite import refusal_for
+        return refusal_for(actor, obj) is None
 
     def get_role_label(self, obj) -> str:
         return obj.role_label or "Administrateur de la plateforme"
@@ -57,6 +65,9 @@ class ProfileUpdateSerializer(serializers.Serializer):
         v = v.strip()
         if len(v) < 2:
             raise serializers.ValidationError("Indiquez votre nom complet.")
+        user = self.instance
+        if user is not None and user.role in ("parent", "eleve") and v != user.full_name:   # il figure sur les reçus et le dossier de l'élève
+            raise serializers.ValidationError("Le nom d’un parent ou d’un élève est modifié par le secrétariat de l’école.")
         return v
 
     def validate_email(self, v):
@@ -95,7 +106,7 @@ class PasswordChangeSerializer(serializers.Serializer):
         if not user.must_change_password:  # un mot de passe provisoire se remplace sans redonner l'ancien
             if not attrs.get("current") or not user.check_password(attrs["current"]):
                 raise serializers.ValidationError({"current": "Le mot de passe actuel est incorrect."})
-        check_new_password(attrs["new"], attrs.get("confirm"), attrs.get("current") or None)
+        check_new_password(attrs["new"], attrs.get("confirm"), attrs.get("current") or None, user=user)
         if user.check_password(attrs["new"]):
             raise serializers.ValidationError({"new": "Le nouveau mot de passe doit être différent de l’actuel."})
         return attrs

@@ -38,6 +38,7 @@ export interface User {
   lang?: string; // langue préférée
   perms?: string[]; // droits envoyés par le serveur (rôle de l'école, modifiable) ; sans serveur : la table PERMS
   roleLabel?: string; // nom du rôle choisi par l'école
+  manageable?: boolean; // liste des comptes : la personne connectée peut-elle gérer ce compte ? (décidé par le serveur)
   cursus?: string[]; // école à plusieurs cursus : cursus où travaille ce compte du personnel ; vide = tous
 }
 
@@ -302,7 +303,7 @@ export type Perm =
   | 'decisions.write' | 'rollover' | 'edt.write' | 'cahier.write' | 'examens.write' | 'conduite' | 'educateurs.write' | 'devoirs.write' | 'devoirs.read' | 'roles.manage' | 'stats.academic' | 'stats.finance' | 'stats.vie';
 
 export const PERMS: Record<Role, Perm[]> = {
-  fondateur: ['pay.read', 'tarifs.write', 'journal', 'roles.manage'],
+  fondateur: ['accounts', 'pay.read', 'tarifs.write', 'journal', 'roles.manage'],
   directeur: ['subjects.write', 'settings', 'publish', 'conseil', 'bulletins.gen', 'justifs', 'discipline', 'discipline.validate', 'pay.read', 'annonces.write', 'journal', 'grades.locked', 'decisions.write', 'rollover', 'edt.write', 'examens.write', 'devoirs.read', 'conduite', 'educateurs.write'],
   admin: ['students.write', 'classes.write', 'subjects.write', 'accounts', 'settings', 'bulletins.gen', 'annonces.write', 'journal', 'edt.write', 'examens.write', 'educateurs.write'],
   enseignant: ['appel', 'cahier.write', 'devoirs.write'],

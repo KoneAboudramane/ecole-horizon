@@ -9,7 +9,8 @@ from apps.academics.models import Subject
 from apps.students import csvio
 from apps.students.phones import fmt_phone, phone_ok
 
-from .models import User
+from .autorite import refusal_for_role
+from .models import Role, User
 from .serializers import staff_email_taken
 
 COLUMNS = ["nom", "role", "email", "telephone", "identifiant", "matieres"]
@@ -38,12 +39,13 @@ def _username(name: str, taken: set[str]) -> str:
     return u
 
 
-def validate(rows: list[dict]):
+def validate(rows: list[dict], actor=None):
     taken = {u.lower() for u in User.objects.values_list("username", flat=True)}
     subjects = {}
     for s in Subject.objects.all():
         for k in (s.name, s.code, s.short):
             subjects[_ascii(k)] = s
+    refs, refused = {r.key: r for r in Role.objects.all()}, {}
     emails_seen: set[str] = set()
     valid, errors = [], []
     for i0, r in enumerate(rows, start=2):
@@ -55,6 +57,8 @@ def validate(rows: list[dict]):
             problems.append("nom manquant")
         if not role:
             problems.append("rôle inconnu (enseignant, comptable, educateur, secretariat)")
+        elif actor is not None and refused.setdefault(role, refusal_for_role(actor, role, refs.get(role))):
+            problems.append("vous n’avez pas le droit de créer un compte avec ce rôle : demandez au fondateur")
         try:
             validate_email(email)
             if email in emails_seen or staff_email_taken(email):

@@ -130,6 +130,10 @@ def test_platform_creates_and_suspends_schools(two):
     r = d.post(LOGIN, {"ecole": "gamma", "username": cred["username"], "password": cred["password"]}, format="json")
     assert r.status_code == 200 and r.data["user"]["must_change_password"] is True
     d.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")
+    assert d.get("/api/v1/students/").status_code == 403      # mot de passe provisoire : à changer d'abord
+    r = d.post("/api/v1/me/password/", {"new": "Gamma-ecole-7", "confirm": "Gamma-ecole-7"}, format="json")
+    cred["password"] = "Gamma-ecole-7"
+    d.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")
     assert d.get("/api/v1/students/").data["count"] == 0
     # suspension : connexion refusée et jeton déjà émis rejeté
     pk = Etablissement.objects.get(code="gamma").pk

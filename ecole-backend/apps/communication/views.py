@@ -11,6 +11,7 @@ from apps.core.log import record
 from apps.core.permissions import ROLES, STAFF_ROLES, has_perm, perm_required
 from apps.notifications.services import notify
 from apps.students.models import Student
+from apps.students.views import READ_STAFF
 
 from .models import Announcement, Message, Participant, Thread
 
@@ -120,6 +121,8 @@ def recipient_options(me) -> list[dict]:
 
     for u in User.objects.filter(role__in=STAFF_ROLES):
         add(u, u.role_label, "Direction" if u.role == "directeur" else "Vie scolaire" if u.role == "educateur" else "Personnel")
+    if me.role == "personnel" and not any(has_perm(me, p) for p in READ_STAFF):
+        return list(out.values())      # rôle créé par l'école sans accès aux élèves : pas la liste des parents non plus
     studs = Student.objects.filter(active=True).select_related("parent__user", "school_class")
     if me.role == "enseignant":
         studs = studs.filter(school_class__assignments__teacher__user=me).distinct()

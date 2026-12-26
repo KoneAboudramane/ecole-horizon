@@ -28,9 +28,11 @@ RewriteRule ^ index.html [L]
 	Header always set X-Frame-Options "DENY"
 	Header always set Referrer-Policy "same-origin"
 	Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	# N'exécuter que les scripts des fichiers du site (même politique que SITE_CSP dans ecole-backend/config/settings.py)
+	Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https:; worker-src 'self'; frame-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 	# Pages et réglages : toujours la dernière version après une mise à jour
-	<FilesMatch "^(index\.html|plateforme\.html|verifier\.html|config\.js|sw-push\.js|manifest\.webmanifest)$">
+	<FilesMatch "^(index\.html|plateforme\.(html|js)|verifier\.(html|js)|config\.js|sw-push\.js|manifest\.webmanifest)$">
 		Header set Cache-Control "no-cache"
 	</FilesMatch>
 	<Files "config.js">

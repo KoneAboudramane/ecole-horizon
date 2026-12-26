@@ -2,7 +2,6 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from PIL import Image, UnidentifiedImageError
 from rest_framework import generics, status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -18,7 +17,10 @@ from .invite import send_access
 from apps.core.errors import field_error
 from apps.core.permissions import STAFF_ROLES, perm_required
 
+from .autorite import refusal_for, refusal_for_role
 from .models import TotpDevice, User
+from .photos import clean_photo
+from .sessions import cut_sessions
 from . import captcha, totp as totp_lib
 from .passwords import temp_password, temp_pin
 from .serializers import (MAX_PHOTO, PHOTO_TYPES, LoginSerializer, PasswordChangeSerializer, ProfileUpdateSerializer,
@@ -73,6 +75,22 @@ class CaptchaView(APIView):
         return Response(captcha.new_challenge() if captcha.enabled() else {"enabled": False})
 
 
+TOO_MANY = "Trop de tentatives. Réessayez dans quelques minutes ou contactez l’administration."
+
+
+def _unknown_locked(etab, username: str) -> bool:
+    """Compte les essais sur un identifiant qui n'existe pas, et le « verrouille » comme un vrai compte."""
+    import hashlib
+
+    from django.core.cache import cache
+    key = f"login-inconnu:{etab.pk if etab else 0}:{hashlib.sha256(username.lower().encode()).hexdigest()[:32]}"
+    n = cache.get(key, 0)
+    if n >= settings.LOGIN_MAX_ATTEMPTS:
+        return True
+    cache.set(key, n + 1, settings.LOGIN_LOCK_MINUTES * 60)
+    return False
+
+
 class LoginView(APIView):
     """Connexion par identifiant et mot de passe. Renvoie les jetons et le profil (rôle, permissions)."""
 
@@ -100,8 +118,9 @@ class LoginView(APIView):
             if etab is None:
                 plog(request, "Connexion bloquée", f"{user.username} : compte verrouillé", user=user)
             record("Connexion bloquée", f"{user.username} : compte verrouillé", user=user, request=request)
-            return Response({"detail": "Trop de tentatives. Réessayez dans quelques minutes ou contactez l’administration."},
-                            status=status.HTTP_429_TOO_MANY_REQUESTS)
+            return Response({"detail": TOO_MANY}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+        if user is None and _unknown_locked(etab, username):   # même réponse que pour un compte existant : on ne révèle pas quels identifiants existent
+            return Response({"detail": TOO_MANY}, status=status.HTTP_429_TOO_MANY_REQUESTS)
         if not user or not user.check_password(password):
             if user:
                 user.register_failure()
@@ -180,15 +199,13 @@ class PhotoView(APIView):
             return Response({"detail": "Image trop lourde (2 Mo maximum)."}, status=400)
         if f.content_type not in PHOTO_TYPES:
             return Response({"detail": "Format non pris en charge : utilisez JPG, PNG ou WebP."}, status=400)
-        try:
-            Image.open(f).verify()  # le contenu doit réellement être une image, pas seulement en avoir l'extension
-        except (UnidentifiedImageError, OSError):
+        img = clean_photo(f)  # le contenu doit réellement être une image ; elle est réenregistrée, sans métadonnées
+        if img is None:
             return Response({"detail": "Fichier illisible : ce n’est pas une image valide."}, status=400)
-        f.seek(0)
         u = request.user
         if u.photo:
             u.photo.delete(save=False)
-        u.photo.save(f.name, f, save=True)
+        u.photo.save(img.name, img, save=True)
         record("Photo de profil modifiée", u.username, request=request)
         return Response(UserSerializer(u, context={"request": request}).data)
 
@@ -202,7 +219,9 @@ class PhotoView(APIView):
 
 
 class PasswordView(APIView):
-    @extend_schema(request=PasswordChangeSerializer, responses={204: None})
+    """Changement de son propre mot de passe. Toutes les sessions ouvertes sont coupées ; celle-ci continue avec les nouveaux jetons renvoyés."""
+
+    @extend_schema(request=PasswordChangeSerializer, responses={200: {"type": "object"}})
     def post(self, request):
         if settings.DEMO_INSTANCE:
             return Response(DEMO_PW, status=403)
@@ -212,18 +231,11 @@ class PasswordView(APIView):
         u.set_password(s.validated_data["new"])
         u.must_change_password = False
         u.save(update_fields=["password", "must_change_password"])
+        cut_sessions(u)
         record("Mot de passe modifié", u.username, request=request)
         if u.is_platform_admin:
             plog(request, "Mot de passe modifié", u.username)
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-PROTECTED_ROLES = ("directeur", "fondateur")
-
-
-def may_manage(actor, target_role: str) -> bool:
-    """Le service informatique gère les comptes mais jamais ceux de la direction ni du fondateur."""
-    return actor.role != "informatique" or target_role not in PROTECTED_ROLES
+        return Response(_tokens(u))
 
 
 def pick_role(d):
@@ -245,7 +257,6 @@ def is_manager(user) -> bool:
     return "roles.manage" in perms_for(user)
 
 
-DENIED = {"detail": "Les comptes de la direction et du fondateur ne sont pas gérés par le service informatique."}
 DEMO_PW = {"detail": "Démonstration : les comptes et leurs mots de passe ne se modifient pas (tout est remis à zéro chaque nuit)."}
 OUT_OF_SCOPE = {"detail": "Ce compte concerne un cursus hors de votre périmètre : il est géré par la direction de ce cursus ou de l’école."}
 
@@ -256,6 +267,9 @@ class UserListCreateView(generics.ListCreateAPIView):
 
     permission_classes = [perm_required("accounts")]
     serializer_class = UserSerializer
+
+    def get_serializer_context(self):
+        return {**super().get_serializer_context(), "actor": self.request.user}   # indique pour chaque compte s'il peut le gérer
 
     def get_queryset(self):
         from .perimetre import manageable
@@ -279,8 +293,8 @@ class UserListCreateView(generics.ListCreateAPIView):
         if err:
             return err
         base, ref = picked
-        if not may_manage(request.user, base):
-            return Response(DENIED, status=403)
+        if (no := refusal_for_role(request.user, base, ref)):
+            return Response({"detail": no}, status=403)
         from .perimetre import assign_error, default_cursus_for
         cursus = d["cursus"] if "cursus" in d and base != "enseignant" else default_cursus_for(base, request.user) if base != "enseignant" else []
         why = assign_error(request.user, cursus)
@@ -318,7 +332,7 @@ class StaffImportView(APIView):
             rows = imports.read(f.read())
         except ValueError as e:
             return Response({"detail": str(e)}, status=400)
-        valid, errors = imports.validate(rows)
+        valid, errors = imports.validate(rows, request.user)
         out = {"total": len(rows), "valid": len(valid), "errors": errors, "created": []}
         if request.query_params.get("commit") != "1":
             return Response(out)
@@ -373,8 +387,8 @@ class UserDetailView(generics.RetrieveUpdateAPIView):
             picked, err = pick_role(d)
             if err:
                 return err
-        if not may_manage(request.user, user.role) or not may_manage(request.user, picked[0] if picked else user.role):
-            return Response(DENIED, status=403)
+        if (no := refusal_for(request.user, user) or (picked and refusal_for_role(request.user, *picked))):
+            return Response({"detail": no}, status=403)
         from .perimetre import assign_error, may_manage_scope
         if not may_manage_scope(request.user, user):
             return Response(OUT_OF_SCOPE, status=403)
@@ -422,8 +436,8 @@ class ResetPasswordView(APIView):
         if settings.DEMO_INSTANCE:
             return Response(DEMO_PW, status=403)
         user = generics.get_object_or_404(User, pk=pk)
-        if not may_manage(request.user, user.role):
-            return Response(DENIED, status=403)
+        if (no := refusal_for(request.user, user)):
+            return Response({"detail": no}, status=403)
         from .perimetre import may_manage_scope
         if not may_manage_scope(request.user, user):
             return Response(OUT_OF_SCOPE, status=403)
@@ -432,6 +446,7 @@ class ResetPasswordView(APIView):
         user.must_change_password = True
         user.failed_attempts, user.locked_until = 0, None
         user.save()
+        cut_sessions(user)
         record("Mot de passe réinitialisé", user.username, request=request)
         sent = send_access(request, user, pwd, etab=user.etablissement, new=False) if user.role not in ("parent", "eleve") else None
         return Response({"credentials": {"username": user.username, "password": pwd}, "invitation": sent})
@@ -445,8 +460,8 @@ class ToggleActiveView(APIView):
         if settings.DEMO_INSTANCE:
             return Response(DEMO_PW, status=403)
         user = generics.get_object_or_404(User, pk=pk)
-        if not may_manage(request.user, user.role):
-            return Response(DENIED, status=403)
+        if (no := refusal_for(request.user, user)):
+            return Response({"detail": no}, status=403)
         from .perimetre import may_manage_scope
         if not may_manage_scope(request.user, user):
             return Response(OUT_OF_SCOPE, status=403)
@@ -458,6 +473,8 @@ class ToggleActiveView(APIView):
                 return Response(NEED_MANAGER, status=400)
         user.is_active = not user.is_active
         user.save(update_fields=["is_active"])
+        if not user.is_active:
+            cut_sessions(user)
         record("Compte réactivé" if user.is_active else "Compte désactivé", user.username, request=request)
         return Response(UserSerializer(user, context={"request": request}).data)
 
@@ -575,7 +592,6 @@ class ResetPasswordConfirmView(APIView):
     def post(self, request):
         from django.contrib.auth.tokens import default_token_generator
         from django.utils.http import urlsafe_base64_decode
-        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
         from .passwords import check_new_password
         from rest_framework.exceptions import ValidationError
         etab, err = resolve_school(str(request.data.get("ecole", "")))
@@ -594,15 +610,14 @@ class ResetPasswordConfirmView(APIView):
             return bad
         new, confirm = str(request.data.get("new", "")), request.data.get("confirm")
         try:
-            check_new_password(new, confirm if confirm is not None else new)
+            check_new_password(new, confirm if confirm is not None else new, user=user)
         except ValidationError as e:
             return Response(e.detail, status=400)
         user.set_password(new)
         user.must_change_password = False
         user.failed_attempts, user.locked_until = 0, None
         user.save()
-        for t in OutstandingToken.objects.filter(user=user):  # les sessions ouvertes avant le changement sont coupées
-            BlacklistedToken.objects.get_or_create(token=t)
+        cut_sessions(user)  # les sessions ouvertes avant le changement sont coupées
         if etab is None:
             plog(request, "Mot de passe réinitialisé par e-mail", user.username, user=user)
         else:

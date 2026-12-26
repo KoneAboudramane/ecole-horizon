@@ -37,11 +37,11 @@ def bootstrap_school(etab: Etablissement, *, director: str, founder: str = "", s
             u.save()
             rows.append({"username": username, "name": name.strip(), "role": role, "password": pw})
         if not founder.strip():
-            # Sans fondateur, personne ne pourrait déléguer les droits : la direction reçoit le droit de gérer les rôles (l'école peut le retirer).
+            # Sans fondateur, personne ne pourrait déléguer les droits : la direction reçoit le droit de gérer les rôles et les comptes (l'école peut le retirer).
             from apps.accounts.models import Role
             r = Role.all_objects.filter(etablissement=etab, key="directeur").first()
-            if r and "roles.manage" not in r.perms:
-                r.perms = sorted({*r.perms, "roles.manage"})
+            if r and not {"roles.manage", "accounts"} <= set(r.perms):
+                r.perms = sorted({*r.perms, "roles.manage", "accounts"})
                 r.save(update_fields=["perms"])
     return rows
 

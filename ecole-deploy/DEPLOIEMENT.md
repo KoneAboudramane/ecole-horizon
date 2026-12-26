@@ -77,7 +77,7 @@ Le personnel (direction, secrétariat, enseignants, éducateurs, comptable, info
 
 1. Renseignez `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` et `DEFAULT_FROM_EMAIL` dans `.env`, puis `docker compose up -d`.
 2. **Testez** avec un vrai compte : « Mot de passe oublié ? » → le message doit arriver (vérifiez les courriers indésirables).
-3. L'adresse e-mail d'un membre du personnel est obligatoire à la création du compte et ne peut être modifiée que par le secrétariat ou le service informatique (pas par la personne elle-même).
+3. L'adresse e-mail d'un membre du personnel est obligatoire à la création du compte et ne peut être modifiée que par le fondateur, le secrétariat ou le service informatique (pas par la personne elle-même), chacun dans ses limites : les comptes de la direction, du fondateur et du comptable sont gérés par le fondateur seul.
 4. Si l'envoi échoue, l'utilisateur voit le même message, mais le journal d'activité affiche « E-mail non envoyé ».
 
 ## 7. Liste de contrôle avant ouverture
@@ -146,7 +146,7 @@ Garde-fous : 2 Mo et 2000 lignes au maximum, formules et macros jamais exécuté
 Même principe que l'import d'élèves (modèle Excel à télécharger, vérification ligne par ligne, confirmation) :
 
 - **Classes** (page Classes → Importer) : nom, niveau, série (lycée), effectif maximum. Les classes existantes ne sont jamais modifiées.
-- **Personnel** (page Comptes → Importer) : enseignants, comptable, éducateurs, secrétariat ; e-mail obligatoire et unique, identifiant généré (`prenom.nom`) s'il est vide, matières des enseignants séparées par « / ». Chacun reçoit un mot de passe provisoire affiché une seule fois. La direction, le fondateur et le service informatique ne s'importent pas : ils se créent à la main.
+- **Personnel** (page Comptes → Importer) : enseignants, comptable (importé par le fondateur seulement), éducateurs, secrétariat ; e-mail obligatoire et unique, identifiant généré (`prenom.nom`) s'il est vide, matières des enseignants séparées par « / ». Chacun reçoit un mot de passe provisoire affiché une seule fois. La direction, le fondateur et le service informatique ne s'importent pas : ils se créent à la main.
 
 ## Reprise des paiements déjà encaissés
 

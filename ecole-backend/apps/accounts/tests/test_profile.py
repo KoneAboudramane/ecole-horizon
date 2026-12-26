@@ -43,7 +43,7 @@ def test_change_password_flow(users, login, client):
     assert c.post("/api/v1/me/password/", {"current": "secret1", "new": "abc", "confirm": "abc"}, format="json").status_code == 400
     assert c.post("/api/v1/me/password/", {"current": "secret1", "new": "nouveau1", "confirm": "autre"}, format="json").status_code == 400
     assert c.post("/api/v1/me/password/", {"current": "secret1", "new": "secret1", "confirm": "secret1"}, format="json").status_code == 400
-    assert c.post("/api/v1/me/password/", {"current": "secret1", "new": "nouveau1", "confirm": "nouveau1"}, format="json").status_code == 204
+    assert c.post("/api/v1/me/password/", {"current": "secret1", "new": "nouveau1", "confirm": "nouveau1"}, format="json").status_code == 200
     client.credentials()
     assert client.post("/api/v1/auth/login/", {"username": "parent", "password": "secret1"}, format="json").status_code == 401
     assert client.post("/api/v1/auth/login/", {"username": "parent", "password": "nouveau1"}, format="json").status_code == 200
@@ -53,7 +53,9 @@ def test_temporary_password_can_be_replaced_without_current(make_user, login):
     u = make_user("eleve", must_change_password=True)
     c = login(u)
     assert c.get("/api/v1/me/").data["must_change_password"] is True
-    assert c.post("/api/v1/me/password/", {"new": "perso123", "confirm": "perso123"}, format="json").status_code == 204
+    r = c.post("/api/v1/me/password/", {"new": "kpalo7", "confirm": "kpalo7"}, format="json")
+    assert r.status_code == 200
+    c.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")      # la session continue avec les jetons renvoyés
     assert c.get("/api/v1/me/").data["must_change_password"] is False
 
 

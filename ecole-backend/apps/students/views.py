@@ -6,6 +6,7 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import MultiPartParser
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -84,7 +85,9 @@ class StudentDetail(generics.RetrieveUpdateAPIView):
     def get_permissions(self):
         if self.request.method == "PATCH":
             return [perm_required("students.write")()]
-        return []
+        if getattr(self.request.user, "role", "") in ("parent", "eleve", "enseignant", "educateur"):
+            return [IsAuthenticated()]   # périmètre limité par get_queryset
+        return [perm_required(*READ_STAFF, "conseil", "publish", "bulletins.gen", "decisions.write", "conduite")()]
 
     def get_queryset(self):
         return visible_students(self.request.user)

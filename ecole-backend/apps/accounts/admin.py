@@ -1,13 +1,18 @@
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.auth import password_validation
 from django.contrib.auth.admin import UserAdmin
+from django.core.cache import cache
 
-from apps.core.log import plog
+from apps.core.log import client_ip, plog
 
 from django.contrib.admin.forms import AdminAuthenticationForm
 
 from .models import PlatformAdminAccount, TotpDevice, User
+
+
+ADMIN_ESSAIS = 20   # échecs par adresse, tous identifiants confondus, avant un blocage de LOGIN_LOCK_MINUTES
 
 
 class OtpAdminAuthenticationForm(AdminAuthenticationForm):
@@ -16,11 +21,31 @@ class OtpAdminAuthenticationForm(AdminAuthenticationForm):
     otp = forms.CharField(label="Code de vérification (si activé)", required=False, max_length=20, widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric"}))
 
     def clean(self):
-        data = super().clean()
-        user = self.get_user()
-        dev = user and TotpDevice.objects.filter(user=user, confirmed=True).first()
-        if dev and not dev.verifier(self.cleaned_data.get("otp", "").strip()):
-            raise forms.ValidationError("Code de vérification manquant ou incorrect.", code="otp")
+        """Mêmes protections que la connexion du site : compte verrouillé après des échecs répétés, essais limités par adresse, traces au journal."""
+        ip = client_ip(self.request) or ""
+        name = (self.cleaned_data.get("username") or "").strip()
+        account = User.all_objects.filter(etablissement__isnull=True, username=name).first()
+        key = f"admin-login:{ip}"
+        if cache.get(key, 0) >= ADMIN_ESSAIS or (account and account.is_locked):
+            if account:
+                plog(self.request, "Connexion bloquée", f"{account.username} : administration Django, compte verrouillé ou trop d’essais", user=account)
+            raise forms.ValidationError("Trop de tentatives. Réessayez dans quelques minutes.", code="locked")
+        try:
+            data = super().clean()
+            user = self.get_user()
+            dev = user and TotpDevice.objects.filter(user=user, confirmed=True).first()
+            if dev and not dev.verifier(self.cleaned_data.get("otp", "").strip()):
+                raise forms.ValidationError("Code de vérification manquant ou incorrect.", code="otp")
+        except forms.ValidationError:
+            cache.set(key, cache.get(key, 0) + 1, settings.LOGIN_LOCK_MINUTES * 60)
+            if account:
+                account.refresh_from_db()
+                account.register_failure()
+                plog(self.request, "Connexion refusée", f"{account.username} : administration Django", user=account)
+            raise
+        if user:
+            user.register_success()
+            cache.delete(key)
         return data
 
 

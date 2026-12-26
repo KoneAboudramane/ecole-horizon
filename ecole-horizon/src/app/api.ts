@@ -168,6 +168,14 @@ export class Api {
     return d.user;
   }
 
+  /** Nouveaux jetons remis par le serveur (après un changement de mot de passe, qui coupe toutes les sessions) : celle-ci continue. */
+  adopt(d: { access?: string; refresh?: string } | undefined): void {
+    if (!d?.access || !d.refresh) return;
+    this.access = d.access;
+    this.refreshToken = d.refresh;
+    this.keep();
+  }
+
   async logout(): Promise<void> {
     const refresh = this.refreshToken;
     try { if (refresh && this.access) await this.request('POST', 'auth/logout/', { refresh }, false); } catch { /* la session locale est fermée dans tous les cas */ }

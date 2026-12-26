@@ -58,9 +58,9 @@ def test_it_cannot_promote_someone_to_direction(users, login, make_user):
     assert t.role == "enseignant"
 
 
-def test_secretariat_can_still_manage_direction(users, login):
-    c = login(users["admin"])
-    assert c.post(f"{U}{users['directeur'].pk}/reset-password/").status_code == 200
+def test_only_founder_manages_direction(users, login):
+    assert login(users["admin"]).post(f"{U}{users['directeur'].pk}/reset-password/").status_code == 403
+    assert login(users["fondateur"]).post(f"{U}{users['directeur'].pk}/reset-password/").status_code == 200
 
 
 def test_it_only_changes_branding(users, login):

@@ -9,7 +9,7 @@ export interface ApiUser {
   id: number; username: string; name: string; role: Role; phone: string; email: string; lang: string; photo: string | null;
   must_change_password: boolean; is_active: boolean; permissions?: string[]; role_label?: string;
   etablissement?: { code: string; nom: string; lecture_seule?: boolean; abonnement?: { etat: string; fin: string | null; jours: number | null } } | null; platform_admin?: boolean;
-  cursus?: number[];
+  cursus?: number[]; gerable?: boolean;
 }
 export interface ApiClass { id: number; name: string; level: string; serie: string; groupe: Groupe; max_students: number; cycle: 'college' | 'lycee'; effectif: number; room?: number | null; prof_principal?: number | null; prof_principal_name?: string; }
 export interface ApiSubject { id: number; code: string; name: string; short: string; }
@@ -38,7 +38,7 @@ const s = (n: number | string) => String(n);
 
 export const mapUser = (u: ApiUser, refId?: string): User => ({
   id: s(u.id), username: u.username, password: '', role: u.role, name: u.name, phone: u.phone, active: u.is_active,
-  mustChange: u.must_change_password, refId, email: u.email || undefined, photo: u.photo ?? undefined, lang: u.lang, perms: u.permissions, roleLabel: u.role_label || undefined, cursus: (u.cursus ?? []).map(String),
+  mustChange: u.must_change_password, refId, email: u.email || undefined, photo: u.photo ?? undefined, lang: u.lang, perms: u.permissions, roleLabel: u.role_label || undefined, cursus: (u.cursus ?? []).map(String), manageable: u.gerable,
 });
 export const mapClass = (c: ApiClass): Classe => ({ id: s(c.id), name: c.name, level: c.level, serie: c.serie || undefined, groupe: c.groupe, max: c.max_students, cycle: c.cycle, roomId: c.room != null ? s(c.room) : undefined, principalId: c.prof_principal != null ? s(c.prof_principal) : undefined });
 /** L'interface identifie une matière par son code (« ma », « fr »…) ; le serveur par un numéro. */

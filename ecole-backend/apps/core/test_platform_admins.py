@@ -96,7 +96,9 @@ def test_principal_manages_others_but_not_himself(principal, second):
     assert r.status_code == 200 and login("awa", r.json()["credentials"]["password"])
     assert principal.post(f"{P}administrateurs/{awa.pk}/retirer-2fa/").status_code == 200
     assert principal.post(f"{P}administrateurs/99999/basculer/").status_code == 404
-    # un administrateur ordinaire ne gère personne
+    # un administrateur ordinaire ne gère personne (sa session a été coupée par la réinitialisation)
+    assert second.get("/api/v1/me/").status_code == 401
+    second.force_authenticate(User.all_objects.get(pk=awa.pk))
     for act in ("basculer", "reinitialiser", "retirer-2fa", "refuser"):
         assert second.post(f"{P}administrateurs/{root.pk}/{act}/").status_code == 403
 

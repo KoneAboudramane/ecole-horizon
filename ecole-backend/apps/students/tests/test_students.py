@@ -90,12 +90,12 @@ def test_scoping_by_role(users, make_user, login, client, base):
     b = enroll(client, base["3e A"], nom="Traoré", prenoms="Ali", sexe="M", parent_phone="0505050505", parent_name="M. Traoré").data["student"]
     # l'élève et le parent ne voient que leur périmètre
     kid = User.objects.get(pk=Student.objects.get(pk=a["id"]).user_id)
-    kid.set_password("secret1"); kid.save()
+    kid.set_password("secret1"); kid.must_change_password = False; kid.save()
     login(kid)
     assert [x["id"] for x in client.get("/api/v1/students/").data["results"]] == [a["id"]]
     assert client.get(f"/api/v1/students/{b['id']}/").status_code == 404
     par = Parent.objects.get(phone_digits="0505050505").user
-    par.set_password("secret1"); par.save()
+    par.set_password("secret1"); par.must_change_password = False; par.save()
     login(par)
     assert [x["id"] for x in client.get("/api/v1/students/").data["results"]] == [b["id"]]
     assert client.get(f"/api/v1/students/{a['id']}/").status_code == 404
@@ -253,6 +253,9 @@ def test_import_classes_et_personnel(users, login, client, base):
     rows = [h2, ["Mme Konan Aya", "enseignant", "aya@x.ci", 707112233, "", "Mathématiques"], ["M. Koffi Serge", "comptable", "serge@x.ci", "", "", ""],
             ["Dir X", "directeur", "d@x.ci", "", "", ""], ["Sans Mail", "educateur", "", "", "", ""], ["Mme Konan Aya", "enseignant", "aya@x.ci", "", "", ""],
             ["Prof Y", "enseignant", "y@x.ci", "", "", "Alchimie"]]
+    r = client.post("/api/v1/users/import/", {"file": _xlsx(rows, "Personnel")}, format="multipart")
+    assert r.data["valid"] == 1 and "pas le droit" in r.data["errors"][0]["errors"][0]      # le secrétariat ne crée pas de comptable
+    login(users["fondateur"])
     r = client.post("/api/v1/users/import/", {"file": _xlsx(rows, "Personnel")}, format="multipart")
     assert r.status_code == 200 and r.data["valid"] == 2 and len(r.data["errors"]) == 4, r.data
     msgs = {e["line"]: " ".join(e["errors"]) for e in r.data["errors"]}

@@ -83,6 +83,7 @@ def test_schools_only_see_their_requests(world, users, login, client, pf):  # no
     with tenant_context(autre):
         d2 = User.objects.get(role="directeur")
     d2.set_password("secret1")
+    d2.must_change_password = False
     d2.save()
     c2 = APIClient()
     r = c2.post("/api/v1/auth/login/", {"ecole": "autre", "username": d2.username, "password": "secret1"}, format="json")

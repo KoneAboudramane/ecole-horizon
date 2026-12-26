@@ -13,7 +13,8 @@ LANGS = ["fr", "en", "ar", "es", "de"]
 
 
 def photo_path(instance, filename):
-    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "jpg"
+    ext = filename.rsplit(".", 1)[-1].lower()
+    ext = ext if ext in ("jpg", "jpeg", "png", "webp") else "jpg"   # jamais une extension exécutable choisie par l'expéditeur
     # Nom aléatoire : l'adresse d'une photo ne peut pas se deviner à partir du numéro de compte
     return f"photos/user-{instance.pk}-{uuid.uuid4().hex[:16]}.{ext}"
 

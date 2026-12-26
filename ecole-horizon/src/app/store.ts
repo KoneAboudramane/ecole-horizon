@@ -572,7 +572,7 @@ export class Store {
       // Hors prototype (site déployé) : téléchargement classique du navigateur.
       const ext = filename.split('.').pop()?.toLowerCase() ?? '';
       const type = ({ csv: 'text/csv', html: 'text/html', json: 'application/json', txt: 'text/plain' } as Record<string, string>)[ext] ?? 'application/octet-stream';
-      this.saveBlob(filename, new Blob(ext === 'csv' ? ['\ufeff', data] : [data], { type: `${type};charset=utf-8` }));
+      this.saveBlob(filename, new Blob(ext === 'csv' && !data.startsWith('\ufeff') ? ['\ufeff', data] : [data], { type: `${type};charset=utf-8` }));
     } catch (e) {
       const code = (e as { code?: string })?.code;
       if (code !== 'declined') this.toast("Le fichier n'a pas pu être enregistré.", 'err');
@@ -1578,9 +1578,9 @@ export class Store {
       if (!(await this.api.resume())) return false;
       const me = await this.api.get<ApiUser>('me/');
       if (me.platform_admin) { await this.api.logout(); return false; }
-      await this.hydrate(me);
+      await this.enter(me);
       this.userId.set(String(me.id));
-      this.startPolling();
+      if (!me.must_change_password) this.startPolling();
       if (me.lang && LANGS.some((l) => l.id === me.lang)) setLang(me.lang as Lang);
       return true;
     } catch {
@@ -1596,9 +1596,9 @@ export class Store {
         await this.api.logout();
         return { ok: false, error: 'Ce compte administre la plateforme : ouvrez la page /plateforme.html.' };
       }
-      await this.hydrate(me);
+      await this.enter(me);
       this.userId.set(String(me.id));
-      this.startPolling();
+      if (!me.must_change_password) this.startPolling();
       if (me.lang && LANGS.some((l) => l.id === me.lang)) setLang(me.lang as Lang);
       this.page.set('dashboard'); this.param.set(null); this.childId.set(null);
       try { globalThis.scrollTo?.({ top: 0 }); } catch { /* sans effet */ }
@@ -1610,18 +1610,32 @@ export class Store {
       return this.fail(e);
     }
   }
+  /** Longueur minimale du mot de passe : plus longue pour le personnel que pour les familles (même règle que le serveur). */
+  readonly minPassword = computed(() => (['parent', 'eleve'].includes(this.me()?.role ?? '') ? 6 : 8));
+  /** Mot de passe provisoire : le serveur n'ouvre rien d'autre que son changement, l'école est chargée ensuite. */
+  private async enter(me: ApiUser): Promise<void> {
+    if (me.must_change_password) return void this.users.set([mapUser(me)]);
+    await this.hydrate(me);
+  }
   async changePasswordAsync(newPw: string): Promise<{ ok: boolean; error?: string }> {
     if (!this.apiMode()) return this.changePassword(newPw);
     try {
-      await this.api.post('me/password/', { new: newPw, confirm: newPw });
-      const id = this.userId();
-      this.users.update((us) => us.map((u) => (u.id === id ? { ...u, mustChange: false } : u)));
-      return { ok: true };
+      this.api.adopt(await this.api.post('me/password/', { new: newPw, confirm: newPw }));
     } catch (e) { return this.fail(e); }
+    this.resuming.set(true);
+    try {
+      await this.hydrate(await this.api.get<ApiUser>('me/'));
+      this.startPolling();
+      return { ok: true };
+    } catch (e) {   // le mot de passe est changé, mais l'école n'a pas pu être chargée : retour à la connexion
+      const r = this.fail(e);
+      this.logout();
+      return r;
+    } finally { this.resuming.set(false); }
   }
   async changeOwnPasswordAsync(current: string, next: string, confirm: string): Promise<{ ok: boolean; error?: string }> {
     if (!this.apiMode()) return this.changeOwnPassword(current, next, confirm);
-    try { await this.api.post('me/password/', { current, new: next, confirm }); return { ok: true }; } catch (e) { return this.fail(e); }
+    try { this.api.adopt(await this.api.post('me/password/', { current, new: next, confirm })); return { ok: true }; } catch (e) { return this.fail(e); }
   }
   async updateProfileAsync(patch: { name?: string; phone?: string; email?: string; lang?: string }): Promise<{ ok: boolean; error?: string }> {
     if (!this.apiMode()) return this.updateProfile(patch);
@@ -1947,7 +1961,8 @@ export class Store {
   changePassword(newPw: string): { ok: boolean; error?: string } {
     const me = this.me();
     if (!me) return { ok: false, error: 'Session expirée.' };
-    if (newPw.length < 6) return { ok: false, error: 'Le mot de passe doit contenir au moins 6 caractères.' };
+    const min = this.minPassword();
+    if (newPw.length < min) return { ok: false, error: min === 6 ? 'Le mot de passe doit contenir au moins 6 caractères.' : 'Le mot de passe doit contenir au moins 8 caractères.' };
     if (newPw === me.password) return { ok: false, error: "Choisissez un mot de passe différent de l'actuel." };
     this.users.update((us) => us.map((u) => (u.id === me.id ? { ...u, password: newPw, mustChange: false } : u)));
     this.addLog('Mot de passe', `Mot de passe modifié par ${me.name}`);

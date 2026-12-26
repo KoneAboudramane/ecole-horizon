@@ -54,6 +54,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { page: 'messages', label: 'Messagerie', icon: 'message' },
     { page: 'annonces', label: 'Annonces', icon: 'message' },
     { page: 'journal', label: 'Journal d’activité', icon: 'activity' },
+    { page: 'comptes', label: 'Comptes', icon: 'key' },
     { page: 'roles', label: 'Rôles et accès', icon: 'shield' },
   ],
   directeur: [

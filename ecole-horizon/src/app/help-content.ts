@@ -172,6 +172,7 @@ export const PAGES: Record<PageId, HelpEntry> = {
     erreurs: [
       'Le mot de passe provisoire est perdu : il n’est affiché qu’une fois, réinitialisez le compte pour en obtenir un nouveau.',
       'Une personne ne reçoit pas ses accès par e-mail : vérifiez l’adresse dans son compte et ses courriers indésirables ; à défaut, remettez-lui le mot de passe provisoire affiché.',
+      'Un compte affiche « Géré par le fondateur » : seul le fondateur gère les comptes de la direction, et ceux qui ont des droits que vous n’avez pas (le comptable, par exemple). En cas d’accès perdu : « Mot de passe oublié » sur la page de connexion.',
       'Impossible de changer le rôle ou de désactiver un compte : il doit toujours rester au moins une personne active qui gère les rôles.',
     ],
     astuce: 'À la première connexion, chaque utilisateur doit choisir son propre mot de passe.',
@@ -523,7 +524,7 @@ export const PAGES: Record<PageId, HelpEntry> = {
       'Pour changer votre mot de passe : saisissez l’ancien, puis le nouveau deux fois, et « Changer le mot de passe ».',
       'Choisissez votre langue et votre thème (clair, sombre, nuit ou automatique) avec les sélecteurs en haut de page.',
     ],
-    erreurs: ['Le mot de passe est refusé : il doit faire au moins 6 caractères et être différent de l’actuel.', 'La photo est refusée : vérifiez le format et le poids (6 Mo au plus).'],
+    erreurs: ['Le mot de passe est refusé : il doit faire au moins 8 caractères (6 pour les parents et les élèves), être différent de l’actuel et ne pas être facile à deviner (123456, votre nom, votre téléphone…).', 'La photo est refusée : vérifiez le format et le poids (6 Mo au plus).'],
     astuce: 'Une adresse e-mail à jour permet de recevoir vos accès et de réinitialiser seul votre mot de passe.',
   },
 
@@ -545,7 +546,7 @@ export const PAGES: Record<PageId, HelpEntry> = {
 export const GUIDES: Record<Role, RoleGuide> = {
   fondateur: {
     resume: 'Vous suivez la santé de l’école : effectifs, finances, résultats, assiduité et discipline. Votre espace est surtout en consultation.',
-    peut: ['Voir le tableau de bord et les statistiques de toute l’école', 'Consulter les élèves, les classes et les résultats', 'Suivre les paiements, les impayés et les tarifs', 'Lire le journal d’activité', 'Envoyer des messages'],
+    peut: ['Voir le tableau de bord et les statistiques de toute l’école', 'Consulter les élèves, les classes et les résultats', 'Suivre les paiements, les impayés et les tarifs', 'Lire le journal d’activité', 'Gérer tous les comptes, y compris ceux de la direction et du comptable', 'Choisir les droits de chaque rôle', 'Envoyer des messages'],
     nePeutPas: ['Saisir des notes ou publier des bulletins (direction et enseignants)', 'Inscrire des élèves (secrétariat)', 'Encaisser un paiement (comptable)'],
     parcours: [
       { titre: 'Chaque semaine', etapes: ['Ouvrez le tableau de bord.', 'Regardez les encaissements et les impayés.', 'Consultez les statistiques d’assiduité.'] },
@@ -556,7 +557,7 @@ export const GUIDES: Record<Role, RoleGuide> = {
   directeur: {
     resume: 'Vous pilotez la pédagogie et la discipline : vous publiez les notes, validez les sanctions, signez les bulletins et prenez les décisions de fin d’année.',
     peut: ['Publier les notes et verrouiller une période', 'Rédiger l’appréciation du conseil de classe et générer les bulletins', 'Valider ou refuser les sanctions graves', 'Prendre les décisions de fin d’année', 'Publier des annonces', 'Consulter les finances et le journal'],
-    nePeutPas: ['Créer des comptes (secrétariat ou informatique)', 'Encaisser des paiements (comptable)', 'Inscrire des élèves (secrétariat)'],
+    nePeutPas: ['Créer des comptes (fondateur, secrétariat ou informatique)', 'Encaisser des paiements (comptable)', 'Inscrire des élèves (secrétariat)'],
     parcours: [
       { titre: 'Chaque semaine', etapes: ['Traitez « À valider » sur le tableau de bord.', 'Validez les sanctions en attente.', 'Consultez les élèves les plus absents.'] },
       { titre: 'Fin de période', etapes: ['Vérifiez les résultats provisoires.', 'Publiez les notes.', 'Rédigez les appréciations du conseil de classe.', 'Générez les bulletins.', 'Verrouillez la période.'] },
@@ -567,7 +568,7 @@ export const GUIDES: Record<Role, RoleGuide> = {
   admin: {
     resume: 'Vous gérez l’administration : inscriptions, classes, matières, comptes et réglages. Vous êtes le premier contact des familles.',
     peut: ['Inscrire et modifier des élèves, par saisie ou par fichier', 'Créer les classes et les matières', 'Créer les comptes et réinitialiser les mots de passe', 'Régler l’identité de l’école', 'Construire l’emploi du temps et les examens blancs', 'Générer les bulletins', 'Publier des annonces'],
-    nePeutPas: ['Publier les notes (direction)', 'Encaisser des paiements (comptable)', 'Valider les sanctions (direction)'],
+    nePeutPas: ['Publier les notes (direction)', 'Encaisser des paiements (comptable)', 'Valider les sanctions (direction)', 'Gérer les comptes de la direction et du comptable (fondateur)'],
     parcours: [
       { titre: 'Rentrée', etapes: ['Réglez l’identité de l’école.', 'Créez les classes et les matières.', 'Importez les élèves et leurs parents.', 'Créez les comptes du personnel.', 'Remettez les identifiants aux familles.'] },
       { titre: 'Au quotidien', etapes: ['Inscrivez les nouveaux élèves.', 'Réinitialisez les mots de passe perdus.', 'Corrigez les dossiers.'] },
@@ -610,7 +611,7 @@ export const GUIDES: Record<Role, RoleGuide> = {
   informatique: {
     resume: 'Vous assurez le côté technique : comptes d’accès, journal d’activité et identité de l’école.',
     peut: ['Créer les comptes et réinitialiser les mots de passe', 'Désactiver un accès', 'Consulter le journal d’activité', 'Régler l’identité de l’école', 'Publier des annonces'],
-    nePeutPas: ['Voir les notes, les finances ou les dossiers des élèves', 'Publier des bulletins'],
+    nePeutPas: ['Voir les notes, les finances ou les dossiers des élèves', 'Publier des bulletins', 'Gérer les comptes de la direction, du secrétariat et du comptable (fondateur)'],
     parcours: [
       { titre: 'Rentrée', etapes: ['Créez les comptes du personnel.', 'Vérifiez l’identité de l’école.'] },
       { titre: 'Au quotidien', etapes: ['Réinitialisez les mots de passe perdus.', 'Désactivez les accès des personnes parties.', 'Consultez le journal en cas de doute.'] },

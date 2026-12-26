@@ -348,9 +348,8 @@ class DirectionResetView(APIView):
 
     @extend_schema(request=None, responses={200: {"type": "object"}})
     def post(self, request, pk, uid):
-        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
-
         from apps.accounts.passwords import temp_password
+        from apps.accounts.sessions import cut_sessions
         etab, user = _direction_account(pk, uid)
         if user is None:
             return Response(status=status.HTTP_404_NOT_FOUND)
@@ -359,8 +358,7 @@ class DirectionResetView(APIView):
         user.must_change_password = True
         user.failed_attempts, user.locked_until = 0, None
         user.save()
-        for t in OutstandingToken.objects.filter(user=user):
-            BlacklistedToken.objects.get_or_create(token=t)
+        cut_sessions(user)
         plog(request, "Mot de passe réinitialisé", f"{etab.code} / {user.username}", etab=etab)
         from apps.accounts.invite import send_access
         return Response({"invitation": send_access(request, user, pwd, etab=etab, new=False), "email": user.email,
@@ -379,6 +377,9 @@ class DirectionToggleView(APIView):
             return Response(status=status.HTTP_404_NOT_FOUND)
         user.is_active = not user.is_active
         user.save(update_fields=["is_active"])
+        if not user.is_active:
+            from apps.accounts.sessions import cut_sessions
+            cut_sessions(user)
         plog(request, "Compte réactivé" if user.is_active else "Compte désactivé", f"{etab.code} / {user.username}", etab=etab)
         return Response(_fiche(etab))
 
@@ -457,6 +458,7 @@ class PlatformAdminActionView(APIView):
     def post(self, request, pk):
         from apps.accounts.models import TotpDevice
         from apps.accounts.passwords import temp_password
+        from apps.accounts.sessions import cut_sessions
         u = _admin_qs().filter(pk=pk).first()
         if u is None:
             return Response({"detail": "Administrateur introuvable."}, status=404)
@@ -485,6 +487,8 @@ class PlatformAdminActionView(APIView):
         if a == "basculer":
             u.is_active = not u.is_active
             u.save(update_fields=["is_active"])
+            if not u.is_active:
+                cut_sessions(u)
             plog(request, "Administrateur réactivé" if u.is_active else "Administrateur désactivé", u.username)
             return Response({"actif": u.is_active})
         if a == "reinitialiser":
@@ -492,6 +496,7 @@ class PlatformAdminActionView(APIView):
             u.set_password(pwd)
             u.must_change_password, u.failed_attempts, u.locked_until = True, 0, None
             u.save()
+            cut_sessions(u)
             plog(request, "Mot de passe d’administrateur réinitialisé", u.username)
             from apps.accounts.invite import send_access
             return Response({"invitation": send_access(request, u, pwd, new=False), "email": u.email, "credentials": {"username": u.username, "name": u.full_name, "password": pwd}})

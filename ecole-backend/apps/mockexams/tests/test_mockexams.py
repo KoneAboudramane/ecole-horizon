@@ -20,7 +20,7 @@ def bepc(school, make_user):
     TeachingAssignment.objects.update_or_create(school_class=c3, subject=ma, defaults={"teacher": Teacher.objects.get(user=school["prof"])})
     for k in kids:
         for u in (k.parent.user,):
-            u.set_password("secret1"); u.save()
+            u.set_password("secret1"); u.must_change_password = False; u.save()
     return {**school, "c3": c3, "kids": kids, "ma": ma, "fr": fr}
 
 

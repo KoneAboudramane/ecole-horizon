@@ -58,25 +58,62 @@ def class_in_year(student: Student, year) -> SchoolClass:
     return e.school_class if e and e.school_class_id else student.school_class
 
 
-def compute_class(school_class: SchoolClass, term: Term, *, only_published: bool, compo_weight: float | None = None) -> dict:
-    """Renvoie {effectif, avg, max, min, results: {student_id: {...}}} pour une classe et un trimestre."""
-    if compo_weight is None:
-        compo_weight = float(SchoolSettings.load().compo_weight)
-    students = roster(school_class, term.year)
-    coefs = {c.subject_id: c.value for c in Coefficient.objects.filter(groupe=school_class.groupe, cursus_id=school_class.cursus_id)}   # coefficients du cursus de la classe
-    subjects = list(Subject.objects.filter(pk__in=coefs).order_by("name"))
-    evs = Evaluation.objects.filter(school_class=school_class, term=term)
-    if only_published:
-        evs = evs.filter(published=True)
-    ev_info = {e.pk: (e.subject_id, e.type, float(e.coef), e.bareme) for e in evs}
-    notes = defaultdict(lambda: ([], []))  # (student, subject) -> (notes de classe, compositions)
-    for ev_id, st_id, val in Grade.objects.filter(evaluation_id__in=ev_info).values_list("evaluation_id", "student_id", "value"):
-        subj, typ, w, bareme = ev_info[ev_id]
-        notes[(st_id, subj)][1 if typ == "composition" else 0].append((sur20(val, bareme), w))
+class Lot:
+    """Données d'un trimestre pour une ou plusieurs classes, lues en quelques requêtes quel que soit le nombre de classes."""
 
-    cfg = SchoolSettings.load()
+    def __init__(self, classes: list[SchoolClass], term: Term):
+        ids = [c.pk for c in classes]
+        self.cfg = SchoolSettings.load()
+        self.rosters = {c.pk: roster(c, term.year) for c in classes} if len(classes) == 1 else self._rosters(ids, term.year)
+        self.coefs: dict[tuple, dict[int, int]] = defaultdict(dict)
+        for c in Coefficient.objects.filter(groupe__in={c.groupe for c in classes}):
+            self.coefs[(c.groupe, c.cursus_id)][c.subject_id] = c.value
+        self.subjects = list(Subject.objects.order_by("name"))
+        self.evs = defaultdict(list)
+        for e in Evaluation.objects.filter(school_class_id__in=ids, term=term):
+            self.evs[e.school_class_id].append(e)
+        self.grades = defaultdict(list)
+        for ev_id, st_id, val in Grade.objects.filter(evaluation__school_class_id__in=ids, evaluation__term=term).values_list("evaluation_id", "student_id", "value"):
+            self.grades[ev_id].append((st_id, val))
+        self.removed = conduite.totals([s.pk for r in self.rosters.values() for s in r], term)
+
+    @staticmethod
+    def _rosters(ids: list[int], year) -> dict[int, list[Student]]:
+        """Même règle que `roster`, pour plusieurs classes à la fois."""
+        out: dict[int, list[Student]] = {i: [] for i in ids}
+        cur = SchoolYear.get_current()
+        past = cur is not None and year.pk != cur.pk and Enrollment.objects.filter(year=year).exists()
+        if past:
+            where = defaultdict(set)
+            for sid, cid in Enrollment.objects.filter(year=year, school_class_id__in=ids).values_list("student_id", "school_class_id"):
+                where[sid].add(cid)
+            studs = Student.objects.filter(enrollments__year=year, enrollments__school_class_id__in=ids).distinct().order_by("nom", "prenoms")
+        else:
+            studs = Student.objects.filter(school_class_id__in=ids, active=True).order_by("nom", "prenoms")
+        for s in studs:
+            for cid in (where[s.pk] if past else (s.school_class_id,)):
+                out[cid].append(s)
+        return out
+
+
+def compute_class(school_class: SchoolClass, term: Term, *, only_published: bool, compo_weight: float | None = None, lot: Lot | None = None) -> dict:
+    """Renvoie {effectif, avg, max, min, results: {student_id: {...}}} pour une classe et un trimestre."""
+    lot = lot or Lot([school_class], term)
+    cfg = lot.cfg
+    if compo_weight is None:
+        compo_weight = float(cfg.compo_weight)
+    students = lot.rosters[school_class.pk]
+    coefs = lot.coefs.get((school_class.groupe, school_class.cursus_id), {})   # coefficients du cursus de la classe
+    subjects = [sb for sb in lot.subjects if sb.pk in coefs]
+    notes = defaultdict(lambda: ([], []))  # (student, subject) -> (notes de classe, compositions)
+    for e in lot.evs[school_class.pk]:
+        if only_published and not e.published:
+            continue
+        for st_id, val in lot.grades[e.pk]:
+            notes[(st_id, e.subject_id)][1 if e.type == "composition" else 0].append((sur20(val, e.bareme), float(e.coef)))
+
     show_conduct = (not only_published) or term.conduct_published      # la famille ne voit la conduite qu'une fois publiée
-    removed = conduite.totals([s.pk for s in students], term) if show_conduct else {}
+    removed = lot.removed if show_conduct else {}
     cmax, ccoef = float(cfg.conduite_max), float(cfg.conduite_coef)
 
     results = {}

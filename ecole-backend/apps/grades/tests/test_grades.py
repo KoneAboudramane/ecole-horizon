@@ -22,7 +22,7 @@ def world(db, make_user):
     a = enroll_student(nom="Aka", prenoms="Léa", sexe="F", naissance="2013-01-01", lieu="", school_class=c, parent_name="M. Aka", parent_phone="0101010101")
     b = enroll_student(nom="Bah", prenoms="Ali", sexe="M", naissance="2013-02-02", lieu="", school_class=c, parent_name="M. Bah", parent_phone="0202020202")
     for u in (a.student.user, b.student.user, a.student.parent.user):
-        u.set_password("secret1"); u.save()
+        u.set_password("secret1"); u.must_change_password = False; u.save()
     return dict(c=c, ma=ma, fr=fr, prof=prof, autre=autre, A=a.student, B=b.student, T1=Term.objects.get(code="T1"))
 
 

@@ -2,6 +2,7 @@
 import csv
 import datetime as dt
 import io
+import re
 import unicodedata
 import zipfile
 
@@ -225,12 +226,20 @@ def validate_rows(rows: list[dict]) -> tuple[list[dict], list[dict]]:
     return valid, errors
 
 
+def cell(v) -> str:
+    """Texte sans danger dans Excel : une valeur qui commence par = + - @ y serait lue comme une formule, l'apostrophe l'en empêche."""
+    s = "" if v is None else str(v)
+    if s[:1] in ("=", "+", "-", "@", "\t", "\r") and not re.fullmatch(r"[+-]?[\d\s.,()-]+", s):   # un numéro de téléphone (+225…) reste tel quel
+        return "'" + s
+    return s
+
+
 def export_students(qs) -> str:
     out = io.StringIO()
     out.write("﻿")
     w = csv.writer(out, delimiter=";")
     w.writerow(["matricule"] + COLUMNS)
     for s in qs.select_related("school_class", "parent__user"):
-        w.writerow([s.matricule, s.nom, s.prenoms, s.sexe, s.naissance.strftime("%d/%m/%Y"), s.lieu, s.class_label,
-                    s.parent.user.full_name, s.parent.user.phone])
+        w.writerow([cell(v) for v in (s.matricule, s.nom, s.prenoms, s.sexe, s.naissance.strftime("%d/%m/%Y"), s.lieu, s.class_label,
+                                      s.parent.user.full_name, s.parent.user.phone)])
     return out.getvalue()
