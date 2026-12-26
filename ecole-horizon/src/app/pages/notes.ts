@@ -160,7 +160,7 @@ export class NotesTeacher {
   imports: [FormsModule, Icon, Modal, FitHeight],
   template: `
   <div class="page">
-    <div class="page-head"><div><h1>Notes et publication</h1><p>Contrôlez les notes saisies, publiez-les aux familles et verrouillez la période.</p></div>
+    <div class="page-head"><div><h1>{{ s.role() === 'fondateur' ? 'Résultats' : 'Notes et publication' }}</h1><p>@if (s.can('publish')) { Contrôlez les notes saisies, publiez-les aux familles et verrouillez la période. } @else { Consultez les notes et les moyennes, classe par classe. }</p></div>
       <div class="row">@if (s.apiMode() && s.can('examens.write') && !s.term().locked) { <button class="btn" (click)="openSchedule()"><app-icon name="calendar" [size]="16" /> Programmer un examen</button> }
       @if (s.can('publish')) { <button class="btn" [class.danger]="!s.term().locked" (click)="toggleLock()"><app-icon name="lock" [size]="16" /> {{ s.term().locked ? 'Déverrouiller' : 'Verrouiller' }} le {{ s.term().label.toLowerCase() }}</button> }</div></div>
     @if (!s.can('publish')) { <div class="banner info">Lecture seule : la publication des notes et le verrouillage de la période sont réservés à la direction.</div> }

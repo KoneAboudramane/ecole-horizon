@@ -320,7 +320,7 @@ export const PAGES: Record<PageId, HelpEntry> = {
       'Cliquez sur « Relancer » pour enregistrer la relance d’une famille (elle passe alors en « Relancée »), ou sur le bouton WhatsApp : le message est déjà écrit, avec l’échéance concernée et le montant.',
       '« Relancer toutes les familles » le fait en une seule fois.',
     ],
-    erreurs: ['Une famille dit avoir payé : cherchez son paiement dans « Paiements » ou dans « Rapprochement » avant de relancer.'],
+    erreurs: ['Une famille dit avoir payé : cherchez son paiement dans « Paiements » avant de relancer.'],
   },
 
   tarifs: {
@@ -342,18 +342,16 @@ export const PAGES: Record<PageId, HelpEntry> = {
   },
 
   payer: {
-    but: 'La scolarité de votre enfant : ce qui est dû, ce qui est payé et le paiement en ligne.',
+    but: 'La scolarité de votre enfant : ce qui est dû, ce qui est payé et vos reçus.',
     etapes: [
       'Consultez l’échéancier : chaque tranche, son montant et sa date.',
-      'Cliquez sur « Payer par mobile money », choisissez Orange Money, MTN Money, Moov Money ou Wave, puis suivez les indications à l’écran.',
-      'Validez le paiement sur votre téléphone, puis cliquez sur « J’ai validé sur mon téléphone ».',
-      'Récupérez votre reçu avec « Télécharger le reçu ».',
+      'Réglez à la comptabilité de l’école : elle vous remet un reçu numéroté.',
+      'Retrouvez ce reçu ici, avec le bouton « Reçu ».',
     ],
     erreurs: [
-      'Le paiement n’est pas confirmé : attendez un instant, puis « Réessayer ». Si le montant est débité, contactez la comptabilité avec votre numéro de transaction.',
-      'Le reçu manque : il apparaît dès que le paiement est confirmé.',
+      'Un paiement manque : il apparaît dès que la comptabilité l’a enregistré. Sinon, présentez-lui votre reçu.',
     ],
-    astuce: 'Gardez le message de confirmation de l’opérateur jusqu’à la réception du reçu.',
+    astuce: 'Gardez chaque reçu papier : son numéro permet à la comptabilité de retrouver votre paiement.',
   },
 
   discipline: {
@@ -375,11 +373,11 @@ export const PAGES: Record<PageId, HelpEntry> = {
   },
 
   annee: {
-    but: 'Clore l’année et ouvrir la suivante, en trois étapes : bilan, passage, répartition dans les classes.',
+    but: 'Clore l’année et ouvrir la suivante, en cinq étapes : bilan, passage, réinscriptions, effectifs, répartition dans les classes.',
     etapes: ['Étape 1, Bilan : pour chaque classe, confirmez admis, redoublants et exclus (un élève qui redoublerait un niveau déjà redoublé est proposé à l’exclusion ; vous pouvez lui accorder un redoublement).', 'Étape 2, Passage : vérifiez ce que devient chaque élève, puis « Vérifier et appliquer ». La nouvelle année s’ouvre ; ceux qui restent sont inscrits à leur nouveau niveau, « à placer ».', 'Étape 3, Réinscriptions : le comptable encaisse et remet le reçu ; le secrétariat vérifie le paiement (le n° de reçu s’ouvre d’un clic) et « Valider ». Sans paiement (boursier…), « Valider sans paiement » avec un motif. Après la date limite, « marquer comme partis » ceux qui n’ont rien payé.', 'Étape 4, Effectifs : pour chaque niveau, élèves validés face aux places des classes ; « Créer une classe » s’il en manque.', 'Étape 5, Répartition : niveau par niveau, « Répartir équitablement » (même nombre par classe, filles et garçons mélangés), ajustez à la main, puis « Enregistrer ». Les familles sont prévenues de la classe.'],
     erreurs: ['« Sans décision » à l’étape 2 : réglez ces élèves au bilan (étape 1) ou choisissez leur destination.', 'Un élève reste « à placer » : il n’y a plus de place dans les classes de son niveau ; créez une classe ou augmentez la capacité.', 'Aucune classe d’un niveau : créez-la dans « Classes », puis revenez à la répartition.'],
     astuce: 'Tant qu’aucun nouvel élève, paiement ou note n’a été enregistré dans la nouvelle année, « Annuler ce passage » remet tout comme avant. Un élève à placer n’apparaît ni à l’appel ni dans les notes tant qu’il n’a pas de classe.',
-    roles: { directeur: { etapes: ['Vérifiez les moyennes de l’école dans les Paramètres.', 'Étape 1 : faites le bilan de chaque classe.', 'Étape 2 : appliquez le passage (l’ancienne année est verrouillée, les soldes impayés sont reportés).', 'Étape 3 : répartissez les élèves de chaque niveau dans les classes.'] } },
+    roles: { directeur: { etapes: ['Vérifiez les moyennes de l’école dans les Paramètres.', 'Étape 1 : faites le bilan de chaque classe.', 'Étape 2 : appliquez le passage (l’ancienne année est verrouillée, les soldes impayés sont reportés).', 'Étape 3 : suivez les réinscriptions (le comptable encaisse, le secrétariat valide).', 'Étape 4 : comparez les effectifs et les places, et créez une classe s’il en manque.', 'Étape 5 : répartissez les élèves de chaque niveau dans les classes.'] } },
   },
 
   archives: {
@@ -520,12 +518,12 @@ export const PAGES: Record<PageId, HelpEntry> = {
   profil: {
     but: 'Votre photo, vos informations personnelles et votre mot de passe.',
     etapes: [
-      'Cliquez sur l’appareil photo pour ajouter ou changer votre photo (JPG, PNG ou WebP, 2 Mo au plus) ; « Retirer » la supprime.',
+      'Cliquez sur l’appareil photo pour ajouter ou changer votre photo (JPG, PNG ou WebP, 6 Mo au plus) ; « Retirer » la supprime.',
       'Mettez à jour votre téléphone et votre e-mail, puis « Enregistrer les modifications ».',
       'Pour changer votre mot de passe : saisissez l’ancien, puis le nouveau deux fois, et « Changer le mot de passe ».',
       'Choisissez votre langue et votre thème (clair, sombre, nuit ou automatique) avec les sélecteurs en haut de page.',
     ],
-    erreurs: ['Le mot de passe est refusé : il doit faire au moins 6 caractères et être différent de l’actuel.', 'La photo est refusée : vérifiez le format et le poids (2 Mo au plus).'],
+    erreurs: ['Le mot de passe est refusé : il doit faire au moins 6 caractères et être différent de l’actuel.', 'La photo est refusée : vérifiez le format et le poids (6 Mo au plus).'],
     astuce: 'Une adresse e-mail à jour permet de recevoir vos accès et de réinitialiser seul votre mot de passe.',
   },
 
@@ -599,13 +597,13 @@ export const GUIDES: Record<Role, RoleGuide> = {
     contact: 'la direction de l’école',
   },
   comptable: {
-    resume: 'Vous gérez l’argent de l’école : encaissements, reçus, impayés, tarifs et rapprochement avec le mobile money.',
-    peut: ['Enregistrer les paiements et remettre les reçus', 'Annuler un paiement avec motif', 'Relancer les familles en retard', 'Régler les tarifs et les échéances', 'Rapprocher les relevés mobile money', 'Reprendre les anciens paiements par fichier'],
+    resume: 'Vous gérez l’argent de l’école : encaissements, reçus, impayés et tarifs.',
+    peut: ['Enregistrer les paiements et remettre les reçus', 'Annuler un paiement avec motif', 'Relancer les familles en retard', 'Régler les tarifs et les échéances', 'Reprendre les anciens paiements par fichier'],
     nePeutPas: ['Voir les notes ni les dossiers pédagogiques', 'Créer des comptes', 'Inscrire des élèves'],
     parcours: [
       { titre: 'Chaque jour', etapes: ['Enregistrez chaque versement reçu.', 'Remettez le reçu à la famille.'] },
       { titre: 'Chaque semaine', etapes: ['Ouvrez « Impayés ».', 'Relancez les familles en retard.'] },
-      { titre: 'Chaque mois', etapes: ['Importez le relevé mobile money.', 'Rapprochez et corrigez les écarts.', 'Consultez les statistiques financières.'] },
+      { titre: 'Chaque mois', etapes: ['Vérifiez la « Caisse du jour » de chaque journée.', 'Consultez les statistiques financières.'] },
     ],
     contact: 'la direction ou le fondateur',
   },
@@ -628,11 +626,11 @@ export const GUIDES: Record<Role, RoleGuide> = {
   },
   parent: {
     resume: 'Vous suivez la scolarité de votre enfant : notes, absences, bulletins, emploi du temps et paiement des frais.',
-    peut: ['Voir les notes publiées et les bulletins', 'Voir les absences et envoyer un justificatif', 'Payer la scolarité par mobile money et télécharger les reçus', 'Consulter l’emploi du temps et le cahier de textes', 'Écrire à l’école', 'Lire les annonces'],
+    peut: ['Voir les notes publiées et les bulletins', 'Voir les absences et envoyer un justificatif', 'Suivre la scolarité et télécharger les reçus', 'Consulter l’emploi du temps et le cahier de textes', 'Écrire à l’école', 'Lire les annonces'],
     nePeutPas: ['Modifier les notes ni les informations de l’école', 'Voir les autres élèves'],
     parcours: [
       { titre: 'Chaque semaine', etapes: ['Ouvrez l’accueil.', 'Regardez les absences et les notes récentes.', 'Lisez les annonces.'] },
-      { titre: 'Pour payer', etapes: ['Ouvrez « Scolarité et paiement ».', 'Payez par mobile money.', 'Téléchargez votre reçu.'] },
+      { titre: 'Pour payer', etapes: ['Ouvrez « Scolarité et paiement ».', 'Regardez le reste à payer et la prochaine échéance.', 'Réglez à la comptabilité, puis retrouvez votre reçu sur cette page.'] },
       { titre: 'Fin de période', etapes: ['Ouvrez « Bulletins ».', 'Imprimez le bulletin.'] },
     ],
     contact: SECRETARIAT,
@@ -687,7 +685,7 @@ export const TOUR: Record<Role, TourStep[]> = {
     { titre: 'Bienvenue', texte: 'Vous gérez les encaissements et le suivi des paiements.' },
     { titre: 'Encaisser', texte: 'Dans « Paiements », enregistrez chaque versement, puis remettez le reçu à la famille.' },
     { titre: 'Relancer', texte: 'Dans « Impayés », relancez les familles en retard, une par une ou toutes ensemble.' },
-    { titre: 'Mobile money', texte: 'Dans « Rapprochement », importez le relevé de l’opérateur pour vérifier que tout correspond.' },
+    { titre: 'La caisse', texte: 'Dans « Caisse du jour », vérifiez les encaissements de la journée avant de la clôturer.' },
     FIN,
   ],
   personnel: [
@@ -705,7 +703,7 @@ export const TOUR: Record<Role, TourStep[]> = {
     { titre: 'Bienvenue', texte: 'Vous suivez la scolarité de votre enfant : notes, absences, bulletins et paiement des frais.' },
     { titre: 'Notes et bulletins', texte: 'Les notes apparaissent quand l’école les publie. Les bulletins sont imprimables.' },
     { titre: 'Absences', texte: 'Si votre enfant est absent, ouvrez « Absences et discipline », puis « Justifier » pour envoyer le motif.' },
-    { titre: 'Payer', texte: 'Dans « Scolarité et paiement », payez par Orange Money, MTN Money, Moov Money ou Wave, puis téléchargez le reçu.' },
+    { titre: 'Payer', texte: 'Dans « Scolarité et paiement », suivez les échéances et retrouvez vos reçus. Le règlement se fait à la comptabilité de l’école.' },
     FIN,
   ],
   eleve: [
@@ -724,7 +722,7 @@ export const FAQ: Faq[] = [
   { q: 'Pourquoi je ne vois pas telle page ou tel bouton ?', r: 'Chaque rôle voit uniquement ce qui le concerne. Si une action vous manque, ouvrez l’onglet « Mon espace » pour voir ce que votre rôle permet, ou contactez la direction.' },
   { q: 'Je n’ai pas reçu mes accès par e-mail', r: 'Regardez dans vos courriers indésirables, puis demandez à l’administration de l’école de vérifier votre adresse et de créer un nouveau mot de passe provisoire : il vous sera renvoyé par e-mail ou remis directement.', roles: ['fondateur', 'directeur', 'admin', 'enseignant', 'educateur', 'comptable', 'informatique', 'personnel'] },
   { q: 'Avec quoi me connecter ?', r: 'Avec le code de l’école (s’il est demandé), votre identifiant et votre mot de passe. Personnel : l’identifiant donné par l’école. Parents : votre numéro de téléphone. Élèves : le matricule. À la première connexion, vous choisissez votre propre mot de passe.' },
-  { q: 'Comment changer ma photo ?', r: 'Ouvrez « Mon profil » et cliquez sur l’appareil photo. Formats acceptés : JPG, PNG, WebP, 2 Mo au plus.' },
+  { q: 'Comment changer ma photo ?', r: 'Ouvrez « Mon profil » et cliquez sur l’appareil photo. Formats acceptés : JPG, PNG, WebP, 6 Mo au plus.' },
   { q: 'Quelqu’un peut-il me donner d’autres droits ?', r: 'Oui : la personne qui gère les rôles de l’école (souvent le fondateur ou l’informatique) peut ajouter des droits à votre rôle, ou vous donner un autre rôle. Vous verrez alors de nouvelles pages dans votre menu.', roles: ['directeur', 'admin', 'enseignant', 'educateur', 'comptable', 'informatique', 'personnel'] },
   { q: 'Y a-t-il un raccourci pour ouvrir l’aide ?', r: 'Oui : appuyez sur la touche « ? » (hors d’un champ de saisie). Échap ferme l’aide.' },
   { q: 'Comment changer la langue ?', r: 'Utilisez le sélecteur de langue en haut de la page. Certaines explications de l’aide restent en français.' },
@@ -732,8 +730,8 @@ export const FAQ: Faq[] = [
   { q: 'Comment imprimer un bulletin ?', r: 'Ouvrez le bulletin, puis utilisez le bouton « Imprimer ». Dans la fenêtre d’impression, vous pouvez choisir d’enregistrer en PDF.' },
   { q: 'Une note publiée est fausse, que faire ?', r: 'L’enseignant corrige la note (la modification est immédiatement visible) ou la direction retire la publication, fait corriger, puis republie.', roles: ['enseignant', 'directeur', 'admin'] },
   { q: 'Une note n’apparaît pas', r: 'Les notes ne sont visibles des familles qu’après leur publication par la direction. Si elle tarde, contactez l’école.', roles: ['parent', 'eleve'] },
-  { q: 'Comment payer la scolarité par mobile money ?', r: 'Ouvrez « Scolarité et paiement », choisissez Orange Money, MTN Money, Moov Money ou Wave, validez sur votre téléphone puis cliquez sur « J’ai validé sur mon téléphone ». Le reçu est ensuite téléchargeable.', roles: ['parent'] },
-  { q: 'J’ai payé mais le paiement n’apparaît pas', r: 'Attendez quelques minutes puis actualisez. Sinon, contactez la comptabilité avec le numéro de transaction reçu de l’opérateur.', roles: ['parent'] },
+  { q: 'Comment payer la scolarité ?', r: 'Réglez à la comptabilité de l’école, qui vous remet un reçu numéroté. Le reste à payer, les échéances et vos reçus sont dans « Scolarité et paiement ».', roles: ['parent'] },
+  { q: 'J’ai payé mais le paiement n’apparaît pas', r: 'Il apparaît dès que la comptabilité l’a enregistré : actualisez la page. Sinon, contactez-la avec le numéro de votre reçu.', roles: ['parent'] },
   { q: 'Comment justifier une absence ?', r: 'Ouvrez « Absences et discipline », cliquez sur « Justifier » à côté de l’absence, écrivez le motif et envoyez. L’éducateur accepte ou refuse.', roles: ['parent'] },
   { q: 'J’ai fait une erreur sur un paiement', r: 'Ne supprimez rien : utilisez « Annuler le paiement » avec un motif, puis enregistrez le bon paiement. Tout est conservé dans le journal.', roles: ['comptable'] },
   { q: 'Comment inscrire beaucoup d’élèves rapidement ?', r: 'Dans « Élèves », utilisez l’import par fichier : téléchargez le modèle, remplissez-le, puis « Vérifier le fichier » avant de valider. Les erreurs sont listées ligne par ligne.', roles: ['admin'] },

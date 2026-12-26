@@ -11,7 +11,7 @@ const GROUPS: Group[] = [
   {
     k: 'familles', t: 'Familles', w: 'Parents, tuteurs et élèves suivent la scolarité depuis leur téléphone.',
     roles: [
-      { t: 'Parents et tuteurs', l: ['Notes publiées et bulletins de chaque enfant', 'Absences du jour et justificatifs à envoyer en ligne', 'Solde de la scolarité, reçus, paiement par mobile money', 'Emploi du temps, devoirs, messages aux enseignants'], n: 'Vous ne voyez que vos propres enfants.' },
+      { t: 'Parents et tuteurs', l: ['Notes publiées et bulletins de chaque enfant', 'Absences du jour et justificatifs à envoyer en ligne', 'Solde de la scolarité, échéances et reçus', 'Emploi du temps, devoirs, messages aux enseignants'], n: 'Vous ne voyez que vos propres enfants.' },
       { t: 'Élèves', l: ['Ses notes et son bulletin', 'Son emploi du temps et ses devoirs', 'Les annonces de l’école', 'Ses résultats aux examens blancs'], n: 'Un élève ne voit ni les autres élèves, ni les paiements.' },
     ],
   },
@@ -52,7 +52,7 @@ const COURSES = [
 ];
 /** « Vous dirigez une école ? » : les atouts, chacun illustré par une petite scène animée. */
 const FEATS = [
-  { k: 'scolarite', t: 'La scolarité rentre à temps', d: 'Échéancier par tranches, relances aux familles, paiement par mobile money et reçus numérotés. L’école peut réserver le bulletin aux familles à jour.' },
+  { k: 'scolarite', t: 'La scolarité rentre à temps', d: 'Échéancier par tranches, relances aux familles et reçus numérotés. L’école peut réserver le bulletin aux familles à jour.' },
   { k: 'bulletins', t: 'Des bulletins sans rien recopier', d: 'Moyennes, rangs et mentions calculés avec vos coefficients, moyenne annuelle pondérée, trois modèles de bulletin et un code QR contre les faux.' },
   { k: 'cursus', t: 'Une école franco-arabe sous un seul toit', d: 'Un cursus français et un cursus arabe, ou un autre : chacun ses classes, ses enseignants, son directeur et son bulletin, en arabe s’il le faut. La famille garde un seul compte et paie un forfait.' },
   { k: 'roles', t: 'Chacun à sa place', d: 'Direction, secrétariat, comptabilité, enseignants, éducateurs : chaque rôle a ses droits, et les actions sensibles sont inscrites au journal.' },
@@ -64,7 +64,7 @@ const PROFILE_MS = 6000;              // durée d'affichage de chaque profil tan
 const NOW = { d: 1, s: 1 };           // le cours « en ce moment »
 const REPLACED = { d: 3, s: 1 };      // le cours remplacé
 
-const MARQUEE = ['Notes et bulletins', 'Absences du jour', 'Scolarité par tranches', 'Paiement mobile money', 'Reçus numérotés', 'Emploi du temps', 'Cahier de textes',
+const MARQUEE = ['Notes et bulletins', 'Absences du jour', 'Scolarité par tranches', 'Relances aux familles', 'Reçus numérotés', 'Emploi du temps', 'Cahier de textes',
   'Messages et annonces', 'Cursus franco-arabe', 'Bulletin en arabe', 'Code QR anti-fraude', 'Examens blancs'];
 
 /** Page d'accueil publique : présente la plateforme aux familles (se connecter) et aux écoles (demander une démonstration). */
@@ -316,7 +316,7 @@ const MARQUEE = ['Notes et bulletins', 'Absences du jour', 'Scolarité par tranc
               <div class="vt-sc-row"><span>3e tranche, avril</span><b>45 000 FCFA</b><em>À venir</em></div>
               <div class="vt-sc-total"><span>Réglé : 135 000 sur 180 000 FCFA</span><i></i></div>
             </div>
-            <div class="vt-sc-toast"><b>Paiement mobile money reçu</b><span>60 000 FCFA, reçu n° R-2026-0412 envoyé à la famille</span></div>
+            <div class="vt-sc-toast"><b>Paiement reçu à la caisse</b><span>60 000 FCFA, reçu n° R-2026-0412 envoyé à la famille</span></div>
           }
           @case ('bulletins') {
             <div class="vt-bu-card">
@@ -433,7 +433,7 @@ const MARQUEE = ['Notes et bulletins', 'Absences du jour', 'Scolarité par tranc
     <div><h3 class="vt-h3">Pour les écoles</h3>
       <details><summary>Comment démarrer ?</summary><p>Nous créons votre école et les comptes de la direction. Vous importez ensuite les élèves et le personnel depuis un fichier Excel, et chacun reçoit ses accès.</p></details>
       <details><summary>Gérez-vous les écoles franco-arabes ?</summary><p>Oui. Chaque cursus a ses classes, ses enseignants, son directeur et son bulletin, en arabe pour le cursus arabe. Un élève peut suivre les deux, avec un forfait unique.</p></details>
-      <details><summary>Comment les familles paient-elles ?</summary><p>À la caisse de l’école, avec un reçu numéroté, ou par mobile money selon l’opérateur activé par l’école.</p></details>
+      <details><summary>Comment les familles paient-elles ?</summary><p>À la caisse de l’école, avec un reçu numéroté pour chaque versement.</p></details>
       <details><summary>Qui voit les données de notre école ?</summary><p>Uniquement vos équipes et vos familles, chacun selon son rôle. Les données de chaque école sont séparées.</p></details>
     </div>
   </div>

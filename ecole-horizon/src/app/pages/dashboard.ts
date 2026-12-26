@@ -3,7 +3,7 @@ import { Store } from '../store';
 import { Icon, ListModal } from '../ui';
 import { Spark } from '../charts';
 import { addDays, dateFr, dateLong, fcfa, fnum, monthLabel, rangLabel } from '../format';
-import { Announcement, GRAVITE_LABEL, INCIDENT_LABEL, Incident, LogEntry, MODE_LABEL, PageId, PayMode, ROLE_LABEL, SANCTION_LABEL } from '../models';
+import { Announcement, GRAVITE_LABEL, INCIDENT_LABEL, Incident, LogEntry, MOBILE_MONEY, MODE_LABEL, PageId, PayMode, ROLE_LABEL, SANCTION_LABEL } from '../models';
 import { mention, sur20 } from '../engine';
 import { Lesson } from '../api-map';
 import { Planning } from '../modules/planning';
@@ -72,7 +72,7 @@ import { PushCta } from '../push-cta';
               <div class="small">Moyenne générale de l’école : <b>{{ fnum(schoolAvg()) }}</b> / 20</div>
               <div class="small">Assiduité : <b>{{ fnum(s.schoolAttendance(), 1) }} %</b></div>
               <div class="small">Sanctions disciplinaires : <b>{{ s.incidents().length }}</b> dont {{ s.pendingIncidents().length }} en attente de validation</div>
-              <div class="small">Écarts de rapprochement mobile money : <b>{{ s.statementIssues().length }}</b></div>
+              @if (mobileMoney) { <div class="small">Écarts de rapprochement mobile money : <b>{{ s.statementIssues().length }}</b></div> }
               <div class="row"><button class="btn sm" (click)="s.go('paiements')">Voir les finances</button><button class="btn sm" (click)="s.go('tarifs')">Tarifs</button></div>
             </div></div>
         </div>
@@ -183,7 +183,7 @@ import { PushCta } from '../push-cta';
           <div class="card kpi-card"><span class="label">Attendu à ce jour</span><span class="value">{{ fcfa(s.finance().dueToDate) }}</span></div>
           <div class="card kpi-card"><span class="label">Encaissé</span><span class="value">{{ fcfa(s.finance().collected) }}</span><span class="hint">Taux de recouvrement : {{ fnum(rate(), 1) }} %</span><app-spark [values]="sp().cash" label="Encaissements par mois" /></div>
           <div class="card kpi-card alert"><span class="label">Impayés échus</span><span class="value">{{ fcfa(s.finance().overdue) }}</span><span class="hint">{{ s.finance().overdueCount }} familles</span></div>
-          <div class="card kpi-card" [class.alert]="s.statementIssues().length > 0"><span class="label">Écarts de rapprochement</span><span class="value">{{ s.statementIssues().length }}</span><span class="hint">à vérifier avec le relevé</span></div>
+          @if (mobileMoney) { <div class="card kpi-card" [class.alert]="s.statementIssues().length > 0"><span class="label">Écarts de rapprochement</span><span class="value">{{ s.statementIssues().length }}</span><span class="hint">à vérifier avec le relevé</span></div> }
         </div>
         <div class="grid two">
           <div class="card"><div class="card-head"><h2>Encaissements par mois</h2></div>
@@ -210,7 +210,7 @@ import { PushCta } from '../push-cta';
             @if (k.reinscription === 'attente') {
               <div class="banner warn"><app-icon name="alert" [size]="18" /><span class="grow"><b>Réinscription à faire</b> : {{ s.role() === 'eleve' ? 'tu passes' : k.prenoms + ' passe' }} en <b>{{ k.classId.slice(7) }}</b> pour la nouvelle année.
                 Réglez un premier paiement de scolarité (même partiel), puis présentez le reçu au secrétariat, qui valide la réinscription.</span>
-                @if (s.role() === 'parent') { <button class="btn sm accent" (click)="s.go('payer')">Payer</button> }</div>
+                @if (s.role() === 'parent') { <button class="btn sm accent" (click)="s.go('payer')">{{ mobileMoney ? 'Payer' : 'Voir l’échéancier' }}</button> }</div>
             } @else if (k.reinscription === 'paye') {
               <div class="banner info"><app-icon name="check" [size]="18" /><span class="grow"><b>Paiement reçu.</b> Présentez le reçu au secrétariat pour valider la réinscription de {{ s.role() === 'eleve' ? 'ton dossier' : k.prenoms }} en <b>{{ k.classId.slice(7) }}</b>.</span></div>
             } @else {
@@ -220,7 +220,7 @@ import { PushCta } from '../push-cta';
           }
           @if (s.role() === 'parent' && bal().overdue > 0) {
             <div class="banner warn"><app-icon name="alert" [size]="18" /><span class="grow"><b>{{ fcfa(bal().overdue) }}</b> de frais de scolarité sont échus pour {{ k.prenoms }}.</span>
-              <button class="btn sm accent" (click)="s.go('payer')">Payer maintenant</button></div>
+              <button class="btn sm accent" (click)="s.go('payer')">{{ mobileMoney ? 'Payer maintenant' : 'Voir l’échéancier' }}</button></div>
           }
           <div class="grid kpi">
             <div class="card kpi-card"><span class="label">Moyenne générale</span><span class="value">{{ res() ? fnum(res()!.moyenne) : '—' }}<span class="muted small"> /20</span></span>
@@ -278,6 +278,7 @@ import { PushCta } from '../push-cta';
 export class Dashboard {
   readonly s = inject(Store);
   // --- « Tout voir » : fenêtres de liste complète ---
+  readonly mobileMoney = MOBILE_MONEY;
   readonly full = signal<'journal' | 'discipline' | 'annonces' | null>(null);
   who = (l: LogEntry) => l.userName ?? (l.userId === 'u-system' ? 'Système' : this.s.userName(l.userId));
   logText = (l: LogEntry) => `${l.action} ${l.detail} ${this.who(l)} ${dateFr(l.ts)}`;
@@ -377,7 +378,7 @@ export class Dashboard {
       abs: [...wk.keys()].sort().slice(-12).map((w) => wk.get(w)!),
     };
   });
-  rate = computed(() => { const f = this.s.finance(); return f.dueToDate ? (f.collected / f.dueToDate) * 100 : 0; });
+  rate = computed(() => this.s.finance().rate ?? 0);
   months = computed(() => {
     const e = [...this.s.finance().byMonth.entries()].sort();
     const max = Math.max(1, ...e.map((x) => x[1]));

@@ -1985,5 +1985,12 @@ export const EN: Record<string, string> = {
 "Avancer la photo {0}": "Move photo {0} earlier",
 "Reculer la photo {0}": "Move photo {0} later",
 "Retirer la photo {0}": "Remove photo {0}",
-"Page d’accueil : ajoutez jusqu’à 6 photos de l’école, qui défilent en fond de la page publique. Rangez-les avec « Avant » et « Après », ajoutez une légende si vous le souhaitez.": "Home page: add up to 6 photos of the school, which scroll in the background of the public page. Order them with \"Earlier\" and \"Later\", and add a caption if you wish."
+"Page d’accueil : ajoutez jusqu’à 6 photos de l’école, qui défilent en fond de la page publique. Rangez-les avec « Avant » et « Après », ajoutez une légende si vous le souhaitez.": "Home page: add up to 6 photos of the school, which scroll in the background of the public page. Order them with \"Earlier\" and \"Later\", and add a caption if you wish.",
+"Fin d’année et nouvelle année": "End of year and new year",
+"Bilan de fin d’année": "End-of-year review",
+"Voir l’échéancier": "View payment schedule",
+"Comment payer": "How to pay",
+"Réglez à la comptabilité de l’école. Vous recevez un reçu numéroté, qui apparaît ensuite sur cette page.": "Pay at the school’s accounts office. You receive a numbered receipt, which then appears on this page.",
+"Encaissements de la scolarité. Chaque paiement génère un reçu numéroté.": "School fee payments. Each payment generates a numbered receipt.",
+"Consultez les notes et les moyennes, classe par classe.": "View grades and averages, class by class.",
 };

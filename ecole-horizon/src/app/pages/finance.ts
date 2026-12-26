@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, ListModal, Modal, FitHeight } from '../ui';
 import { dateFr, fcfa, nombreEnLettres, toCsv, waLink } from '../format';
-import { CashDay, FinanceYear, MODE_LABEL, ONLINE_MODES, PayMode, Payment, StudentStatement } from '../models';
+import { CashDay, FinanceYear, isOnline, MOBILE_MONEY, MODE_LABEL, ONLINE_MODES, PayMode, Payment, StudentStatement } from '../models';
 import { discountedTarif, ordinalTranche, splitTranches } from '../engine';
 import { fullHtml, receiptHtml, statementHtml } from './bulletin-html';
 import { FileImport } from '../file-import';
@@ -45,7 +45,7 @@ export class DetailRecu {
   imports: [FitHeight, FormsModule, Icon, Modal, FileImport, DetailRecu, ListModal, NgTemplateOutlet],
   template: `
   <div class="page">
-    <div class="page-head"><div><h1>Paiements</h1><p>Encaissements de la scolarité, au guichet et en ligne. Chaque paiement génère un reçu numéroté.</p></div>
+    <div class="page-head"><div><h1>Paiements</h1><p>Encaissements de la scolarité. Chaque paiement génère un reçu numéroté.</p></div>
       <div class="row"><button class="btn" (click)="exportCsv()"><app-icon name="download" [size]="16" /> Exporter</button>@if (s.can('pay.write') && s.apiMode()) { <button class="btn" (click)="importing.set(true)"><app-icon name="upload" [size]="16" /> Importer</button> }@if (s.can('pay.write')) { <button class="btn primary" (click)="openNew()"><app-icon name="plus" [size]="16" /> Enregistrer un paiement</button> }</div></div>
     @if (!s.can('pay.write')) { <div class="banner info">Consultation seule : les encaissements sont saisis par le comptable.</div> }
     @if (past(); as y) {
@@ -55,13 +55,13 @@ export class DetailRecu {
       <div class="grid kpi">
         <div class="card kpi-card"><span class="label">Encaissé au total</span><span class="value">{{ fcfa(s.finance().collected) }}</span></div>
         <div class="card kpi-card"><span class="label">Encaissé ce mois</span><span class="value">{{ fcfa(s.finance().monthCollected) }}</span></div>
-        <div class="card kpi-card"><span class="label">Paiements en ligne</span><span class="value">{{ onlineShare() }} %</span><span class="hint">du total encaissé</span></div>
+        @if (mobileMoney) { <div class="card kpi-card"><span class="label">Paiements en ligne</span><span class="value">{{ onlineShare() }} %</span><span class="hint">du total encaissé</span></div> }
       </div>
     }
     <div class="card" appFitHeight>
       <div class="card-head"><div class="row">
         <input type="search" placeholder="Élève, reçu ou référence" [ngModel]="q()" (ngModelChange)="q.set($event); shown.set(40)" style="width:240px" aria-label="Filtrer les paiements" />
-        <select [ngModel]="mode()" (ngModelChange)="mode.set($event)" style="width:auto"><option value="">Tous les moyens</option>@for (m of modes; track m) { <option [value]="m">{{ label[m] }}</option> }</select>
+        <select [ngModel]="mode()" (ngModelChange)="mode.set($event)" style="width:auto"><option value="">Tous les moyens</option>@for (m of modes(); track m) { <option [value]="m">{{ label[m] }}</option> }</select>
         @if (years().length > 1) { <select [ngModel]="year()" (ngModelChange)="setYear($event)" style="width:auto" aria-label="Année"><option value="">Année en cours</option>@for (y of olderYears(); track y.label) { <option [value]="y.label">Année {{ y.label }}</option> }</select> }</div></div>
       <div class="table-wrap"><table class="table hover"><thead><ng-container [ngTemplateOutlet]="pHead" /></thead><tbody>
         @for (p of page(); track p.id) { <ng-container [ngTemplateOutlet]="pRow" [ngTemplateOutletContext]="{ $implicit: p }" /> }
@@ -150,7 +150,9 @@ export class DetailRecu {
 export class PaiementsPage {
   importing = signal(false);
   readonly s = inject(Store); readonly fcfa = fcfa; readonly dateFr = dateFr; readonly label = MODE_LABEL; readonly words = words;
-  readonly modes = Object.keys(MODE_LABEL) as PayMode[];
+  readonly mobileMoney = MOBILE_MONEY;
+  /** Moyens du filtre : le mobile money n'y figure que s'il est ouvert, ou si d'anciens paiements l'utilisent. */
+  readonly modes = computed(() => (Object.keys(MODE_LABEL) as PayMode[]).filter((m) => MOBILE_MONEY || !isOnline(m) || this.s.finance().byMode.has(m)));
   q = signal(''); mode = signal(''); shown = signal(40); all = signal(false);
   modeOf = (p: Payment) => this.label[p.mode];
   /** Texte d'un paiement pour la recherche de la liste complète. */
@@ -512,8 +514,9 @@ const OPS: { id: PayMode; name: string; color: string; code: string }[] = [
       </div>
 
       <div class="card pad stack" style="align-self:start">
-        <h2>Payer par mobile money</h2>
+        <h2>{{ mobileMoney ? 'Payer par mobile money' : 'Comment payer' }}</h2>
         @if (bal().solde === 0) { <div class="banner ok">La scolarité de {{ k.prenoms }} est entièrement réglée. Merci !</div> }
+        @else if (!mobileMoney) { <p>Réglez à la comptabilité de l’école. Vous recevez un reçu numéroté, qui apparaît ensuite sur cette page.</p> }
         @else {
           @switch (step()) {
             @case ('form') {
@@ -574,7 +577,7 @@ const OPS: { id: PayMode; name: string; color: string; code: string }[] = [
   `,
 })
 export class PayerPage implements OnDestroy {
-  readonly s = inject(Store); readonly fcfa = fcfa; readonly dateFr = dateFr; readonly label = MODE_LABEL; readonly ops = OPS;
+  readonly s = inject(Store); readonly fcfa = fcfa; readonly dateFr = dateFr; readonly label = MODE_LABEL; readonly ops = OPS; readonly mobileMoney = MOBILE_MONEY;
   step = signal<Step>('form'); op = signal<PayMode>('orange'); phone = ''; amount = ''; err = signal(''); last = signal<Payment | null>(null);
   private timer: ReturnType<typeof setTimeout> | undefined;
   kid = computed(() => this.s.activeChild());

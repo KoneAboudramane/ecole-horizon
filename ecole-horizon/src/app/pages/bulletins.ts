@@ -84,8 +84,8 @@ export class BulletinView {
       @if (famLocked(); as a) {
         <div class="banner warn stack" role="status">
           <b>Bulletin disponible après règlement {{ a.mode === 'retard' ? 'des échéances en retard' : 'du reste de la scolarité' }} : {{ fcfa(a.amount) }}.</b>
-          <span>Les notes restent consultables dans « Notes ». @if (s.role() === 'parent') { Vous pouvez régler en ligne ou auprès de la comptabilité de l’école. } @else { Rapprochez-vous de vos parents ou de la comptabilité de l’école. }</span>
-          @if (s.role() === 'parent') { <div><button class="btn primary" (click)="s.go('payer')"><app-icon name="card" [size]="16" /> Régler la scolarité</button></div> }
+          <span>Les notes restent consultables dans « Notes ». @if (s.role() === 'parent') { Vous pouvez régler auprès de la comptabilité de l’école. } @else { Rapprochez-vous de vos parents ou de la comptabilité de l’école. }</span>
+          @if (s.role() === 'parent') { <div><button class="btn primary" (click)="s.go('payer')"><app-icon name="card" [size]="16" /> Voir l’échéancier</button></div> }
         </div>
       }
       <!-- Réglages à gauche, aperçu du bulletin à droite (l'un sous l'autre sur un écran étroit) -->

@@ -113,10 +113,12 @@ function below1000(n: number, final: boolean): string {
 export function nombreEnLettres(value: number): string {
   const n = Math.round(value);
   if (n === 0) return 'zéro';
-  const millions = Math.floor(n / 1_000_000);
+  const milliards = Math.floor(n / 1_000_000_000);
+  const millions = Math.floor((n % 1_000_000_000) / 1_000_000);
   const thousands = Math.floor((n % 1_000_000) / 1000);
   const rest = n % 1000;
   const parts: string[] = [];
+  if (milliards) parts.push(milliards === 1 ? 'un milliard' : nombreEnLettres(milliards) + ' milliards');
   if (millions) parts.push(millions === 1 ? 'un million' : below1000(millions, true) + ' millions');
   if (thousands) parts.push(thousands === 1 ? 'mille' : below1000(thousands, false) + ' mille');
   if (rest) parts.push(below1000(rest, true));

@@ -45,8 +45,11 @@ def words(n: int) -> str:
     if n == 0:
         return "zéro"
     parts = []
+    billions, n = divmod(n, 1_000_000_000)
     millions, rest = divmod(n, 1_000_000)
     thousands, units = divmod(rest, 1000)
+    if billions:
+        parts.append(f"{words(billions)} milliard{'s' if billions > 1 else ''}")
     if millions:
         parts.append(f"{_under_1000(millions)} million{'s' if millions > 1 else ''}")
     if thousands:

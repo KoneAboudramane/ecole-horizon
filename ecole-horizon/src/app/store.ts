@@ -471,14 +471,17 @@ export class Store {
     return { total, paid, solde: Math.max(0, total - paid), overdue: lines.filter((l) => l.overdue).reduce((a, l) => a + l.remaining, 0) };
   }
   readonly finance = computed(() => {
-    let expected = 0, dueToDate = 0, overdue = 0, overdueCount = 0, collected = 0;
+    // paidDue : part de ce qui était dû à ce jour réellement réglée (les avances sur les échéances futures n'y entrent pas, le taux ne dépasse donc jamais 100 %)
+    let expected = 0, dueToDate = 0, paidDue = 0, overdue = 0, overdueCount = 0, collected = 0;
     const overdueByClass = new Map<string, number>();
     const byMonth = new Map<string, number>();
     const byMode = new Map<PayMode, number>();
     for (const st of this.students()) {
       const lines = this.feeLines(st.id);
       expected += lines.reduce((a, l) => a + l.amount, 0);
-      dueToDate += lines.filter((l) => l.due <= this.today).reduce((a, l) => a + l.amount, 0);
+      const due = lines.filter((l) => l.due <= this.today);
+      dueToDate += due.reduce((a, l) => a + l.amount, 0);
+      paidDue += due.reduce((a, l) => a + Math.min(l.paid, l.amount), 0);
       const od = lines.filter((l) => l.overdue).reduce((a, l) => a + l.remaining, 0);
       if (od > 0) {
         overdue += od;
@@ -493,7 +496,8 @@ export class Store {
       byMode.set(p.mode, (byMode.get(p.mode) ?? 0) + p.amount);
     }
     const month = this.today.slice(0, 7);
-    return { expected, dueToDate, overdue, overdueCount, collected, byMonth, byMode, overdueByClass, monthCollected: byMonth.get(month) ?? 0 };
+    const rate = dueToDate ? (paidDue / dueToDate) * 100 : null;
+    return { expected, dueToDate, paidDue, rate, overdue, overdueCount, collected, byMonth, byMode, overdueByClass, monthCollected: byMonth.get(month) ?? 0 };
   });
   readonly statementIssues = computed(() => {
     const pm = new Map(this.payments().map((p) => [p.id, p]));

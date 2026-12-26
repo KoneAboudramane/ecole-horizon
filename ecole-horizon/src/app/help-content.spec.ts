@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FAQ, GUIDES, PAGES, SEE_ALSO, TOUR, faqFor, helpFor, searchHelp, seeAlso, PAGE_TITLE } from './help-content';
 import { NAV } from './app';
-import { PageId, Role } from './models';
+import { MOBILE_MONEY, PageId, Role } from './models';
 
 const ROLES = Object.keys(GUIDES) as Role[];
 
@@ -45,10 +45,17 @@ describe('aide intégrée', () => {
   });
 
   it('les questions sont filtrées par rôle', () => {
-    expect(faqFor('parent').some((f) => f.q.includes('mobile money'))).toBe(true);
-    expect(faqFor('comptable').some((f) => f.q.includes('mobile money'))).toBe(false);
+    expect(faqFor('parent').some((f) => f.q.includes('payer la scolarité'))).toBe(true);
+    expect(faqFor('comptable').some((f) => f.q.includes('payer la scolarité'))).toBe(false);
     expect(faqFor('comptable').some((f) => f.q.includes('erreur sur un paiement'))).toBe(true);
     expect(FAQ.filter((f) => !f.roles).length).toBeGreaterThan(3);
+  });
+
+  it('ne propose plus le paiement mobile money tant qu’il est fermé', () => {
+    expect(MOBILE_MONEY).toBe(false);
+    const { rapprochement, ...pages } = PAGES;      // la page Rapprochement est retirée du menu, son aide reste en réserve
+    expect(rapprochement).toBeTruthy();
+    expect(JSON.stringify([pages, GUIDES, TOUR, FAQ])).not.toMatch(/mobile money|orange money|rapprochement »/i);
   });
 
   it('la recherche ignore accents et casse, et respecte les pages du rôle', () => {

@@ -417,7 +417,7 @@ export function buildSeed(): SeedData {
   const announcements: Announcement[] = [
     { id: 'an-1', title: 'Compositions du 1er trimestre terminées', body: 'Les compositions du 1er trimestre sont terminées. Les enseignants disposent jusqu\'au 16 décembre pour saisir les dernières notes. Les bulletins seront disponibles après les conseils de classe.', date: '2026-12-11', audience: ['fondateur', 'directeur', 'educateur', 'admin', 'enseignant', 'parent', 'eleve', 'comptable'], authorId: 'u-admin' },
     { id: 'an-2', title: 'Réunion parents-professeurs', body: 'Une réunion avec les parents d\'élèves aura lieu le samedi 19 décembre à 9 h, à l\'école. La présence d\'au moins un parent par élève est souhaitée.', date: '2026-12-09', audience: ['parent', 'enseignant', 'admin', 'directeur', 'fondateur', 'educateur'], authorId: 'u-admin' },
-    { id: 'an-3', title: 'Rappel : 1re tranche de scolarité', body: 'Les parents dont le solde de la 1re tranche n\'est pas réglé sont invités à passer à la comptabilité ou à payer en ligne depuis leur espace, par mobile money.', date: '2026-12-04', audience: ['parent', 'comptable', 'admin', 'directeur', 'fondateur', 'educateur'], authorId: 'u-compta' },
+    { id: 'an-3', title: 'Rappel : 1re tranche de scolarité', body: 'Les parents dont le solde de la 1re tranche n\'est pas réglé sont invités à passer à la comptabilité.', date: '2026-12-04', audience: ['parent', 'comptable', 'admin', 'directeur', 'fondateur', 'educateur'], authorId: 'u-compta' },
     { id: 'an-4', title: 'Vacances de Noël', body: 'Les cours reprendront le lundi 4 janvier 2027. Bonnes fêtes de fin d\'année à tous.', date: '2026-12-02', audience: ['fondateur', 'directeur', 'educateur', 'admin', 'enseignant', 'parent', 'eleve', 'comptable'], authorId: 'u-admin' },
   ];
   const nid = (() => { let n = 0; return () => `n-${++n}`; })();
@@ -430,7 +430,6 @@ export function buildSeed(): SeedData {
     { id: nid(), userId: 'u-admin', text: 'Une sanction grave (4e A) attend votre validation.', date: '2026-12-10', read: false, kind: 'discipline', page: 'discipline' },
     { id: nid(), userId: 'u-admin', text: 'Des notes saisies attendent votre publication.', date: '2026-12-11', read: false, kind: 'note', page: 'notes' },
     { id: nid(), userId: 'u-t-ma1', text: 'La composition de Mathématiques de la 3e A est à saisir.', date: '2026-12-08', read: false, kind: 'note', page: 'notes' },
-    { id: nid(), userId: 'u-compta', text: 'Une ligne du relevé de l\'agrégateur n\'a pas de paiement associé.', date: '2026-12-04', read: false, kind: 'paiement', page: 'rapprochement' },
   ];
   const log: LogEntry[] = [
     { id: 'l-1', ts: '2026-12-11T16:20', userId: 'u-admin', action: 'Publication', detail: 'Notes publiées : 3e B, Français, Composition' },

@@ -1985,5 +1985,12 @@ export const AR: Record<string, string> = {
 "Avancer la photo {0}": "تقديم الصورة {0}",
 "Reculer la photo {0}": "تأخير الصورة {0}",
 "Retirer la photo {0}": "إزالة الصورة {0}",
-"Page d’accueil : ajoutez jusqu’à 6 photos de l’école, qui défilent en fond de la page publique. Rangez-les avec « Avant » et « Après », ajoutez une légende si vous le souhaitez.": "الصفحة الرئيسية: أضيفوا حتى 6 صور للمدرسة تتعاقب في خلفية الصفحة العامة. رتّبوها بـ«قبل» و«بعد»، وأضيفوا تعليقاً إن شئتم."
+"Page d’accueil : ajoutez jusqu’à 6 photos de l’école, qui défilent en fond de la page publique. Rangez-les avec « Avant » et « Après », ajoutez une légende si vous le souhaitez.": "الصفحة الرئيسية: أضيفوا حتى 6 صور للمدرسة تتعاقب في خلفية الصفحة العامة. رتّبوها بـ«قبل» و«بعد»، وأضيفوا تعليقاً إن شئتم.",
+"Fin d’année et nouvelle année": "نهاية السنة والسنة الجديدة",
+"Bilan de fin d’année": "حصيلة نهاية السنة",
+"Voir l’échéancier": "عرض جدول الأقساط",
+"Comment payer": "كيفية الدفع",
+"Réglez à la comptabilité de l’école. Vous recevez un reçu numéroté, qui apparaît ensuite sur cette page.": "ادفع لدى محاسبة المدرسة. ستحصل على إيصال مرقم يظهر بعد ذلك في هذه الصفحة.",
+"Encaissements de la scolarité. Chaque paiement génère un reçu numéroté.": "تحصيل الرسوم الدراسية. كل دفعة تُصدر إيصالًا مرقمًا.",
+"Consultez les notes et les moyennes, classe par classe.": "اطّلع على النقاط والمعدلات، قسمًا بقسم.",
 };

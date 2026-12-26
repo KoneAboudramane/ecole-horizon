@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Api } from '../api';
+import { MOBILE_MONEY } from '../models';
 import { Store } from '../store';
 
 export interface RoleRow { id: number; key: string; label: string; base: string; perms: string[]; locked: boolean; builtin: boolean; members: number; }
@@ -33,7 +34,7 @@ export class Roles {
   async load(): Promise<void> {
     try {
       const r = await this.api.get<{ roles: RoleRow[]; catalog: CatalogItem[]; grantable: string[]; templates: RoleTemplate[] }>('roles/');
-      this.roles.set(r.roles); this.catalog.set(r.catalog); this.grantable.set(r.grantable); this.templates.set(r.templates); this.loaded.set(true);
+      this.roles.set(r.roles); this.catalog.set(r.catalog.filter((c) => MOBILE_MONEY || c.perm !== 'rapprochement.write')); this.grantable.set(r.grantable); this.templates.set(r.templates); this.loaded.set(true);
     } catch (e) { this.s.toast(this.s.errorMessage(e), 'err'); }
   }
   async loadChoices(): Promise<void> {

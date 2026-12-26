@@ -17,6 +17,9 @@ describe('Montant en lettres', () => {
     expect(nombreEnLettres(1250000)).toBe('un million deux cent cinquante mille');
     expect(nombreEnLettres(21)).toBe('vingt et un');
     expect(nombreEnLettres(1000)).toBe('mille');
+    expect(nombreEnLettres(999_999_999)).toBe('neuf cent quatre-vingt-dix-neuf millions neuf cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-dix-neuf');
+    expect(nombreEnLettres(1_000_000_000)).toBe('un milliard');
+    expect(nombreEnLettres(2_350_000_000)).toBe('deux milliards trois cent cinquante millions');
   });
   it('formate les francs CFA', () => {
     expect(fcfa(1250000)).toBe('1 250 000 FCFA');

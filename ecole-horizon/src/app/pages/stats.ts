@@ -151,7 +151,7 @@ export class StatsPage {
   readonly kpis = computed(() => {
     const f = this.s.finance();
     if (this.role() === 'comptable') {
-      const rate = f.dueToDate ? (f.collected / f.dueToDate) * 100 : 0;
+      const rate = f.rate ?? 0;
       return [
         { l: 'Encaissé', v: fcfa(f.collected), h: 'Paiements confirmés' },
         { l: 'Dû à ce jour', v: fcfa(f.dueToDate), h: 'Échéances arrivées à terme' },
@@ -163,7 +163,7 @@ export class StatsPage {
     const all = [...this.stats().values()].flatMap((c) => [...c.results.values()]).map((r) => r.moyenne).filter((x): x is number => x !== null);
     const pass = all.length ? (all.filter((v) => v >= 10).length / all.length) * 100 : null;
     const att = this.s.schoolAttendance();
-    const rate = f.dueToDate ? (f.collected / f.dueToDate) * 100 : null;
+    const rate = f.rate;
     return [
       { l: 'Élèves', v: String(this.s.students().length), h: `${this.s.classes().length} classes` },
       { l: 'Moyenne générale', v: fnum(mean(avgs), 2), h: 'Moyenne des classes, sur 20' },

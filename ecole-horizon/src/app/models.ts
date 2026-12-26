@@ -364,6 +364,9 @@ export const MODE_LABEL: Record<PayMode, string> = {
   wave: 'Wave',
 };
 
+/** Paiement mobile money : masqué partout (menus, boutons, aide) tant qu'aucun opérateur n'est branché. Mettre `true` le jour venu ;
+ *  penser alors aussi aux textes de la page d'accueil (vitrine.ts) et de l'aide (help-content.ts). */
+export const MOBILE_MONEY: boolean = false;
 export const ONLINE_MODES: PayMode[] = ['orange', 'mtn', 'moov', 'wave'];
 export const isOnline = (m: PayMode) => ONLINE_MODES.includes(m);
 

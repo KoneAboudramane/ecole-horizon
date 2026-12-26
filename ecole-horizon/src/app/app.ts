@@ -16,7 +16,7 @@ import { Store } from './store';
 import { Push } from './push';
 import { PushCta } from './push-cta';
 import { HelpButton, HelpOverlay } from './help';
-import { PageId, ROLE_LABEL, Role } from './models';
+import { MOBILE_MONEY, PageId, ROLE_LABEL, Role } from './models';
 import { VitrinePage } from './pages/vitrine';
 import { Avatar, Icon, LangSwitch, SchoolLogo, ThemeToggle, startCountUp, startTableLabels } from './ui';
 import { startTranslator } from './i18n/i18n';
@@ -198,7 +198,7 @@ const DEMOS: { username: string; role: Role; who: string; what: string }[] = [
   { username: 'secretariat', role: 'admin', who: 'Mme Bakayoko', what: 'Inscriptions, classes, comptes, matières' },
   { username: 'enseignant', role: 'enseignant', who: 'Mme Konan', what: 'Mathématiques : notes, appel, appréciations' },
   { username: 'educateur', role: 'educateur', who: 'M. Yapo', what: 'Appel, retards, justificatifs, discipline' },
-  { username: 'comptable', role: 'comptable', who: 'M. Soro', what: 'Paiements, impayés, rapprochement' },
+  { username: 'comptable', role: 'comptable', who: 'M. Soro', what: 'Paiements, impayés, reçus' },
   { username: 'informatique', role: 'informatique', who: 'M. Tano', what: 'Comptes, journal, identité de l’école' },
   { username: 'parent', role: 'parent', who: 'M. Brou', what: 'Deux enfants, bulletins, scolarité et reçus' },
   { username: 'eleve', role: 'eleve', who: 'Marie-Ange', what: 'Notes publiées, absences, bulletin de la 3e A' },
@@ -277,7 +277,7 @@ export class App {
     const adapted = this.store.apiMode() && me?.perms ? adaptNav(r, NAV[r], me.perms) : NAV[r];
     const base = this.store.apiMode() ? adapted.filter((n) => API_PAGES.includes(n.page)) : adapted.filter((n) => !API_ONLY.includes(n.page));
     const open = this.store.school();
-    const items = base.filter((n) => (n.page !== 'cahier' || r !== 'eleve' || open.eleveVoitCahier) && ((n.page !== 'devoirs' && n.page !== 'cours') || open.devoirsActifs));   // choix de l'école
+    const items = base.filter((n) => (MOBILE_MONEY || n.page !== 'rapprochement') && (n.page !== 'cahier' || r !== 'eleve' || open.eleveVoitCahier) && ((n.page !== 'devoirs' && n.page !== 'cours') || open.devoirsActifs));   // choix de l'école
     // Professeur principal : sa classe apparaît dans le menu dès que la direction ou le secrétariat la lui attribue
     if (r === 'enseignant' && this.store.myPrincipalClasses().length) items.splice(1, 0, { page: 'maclasse', label: 'Ma classe (prof. principal)', icon: 'users' });
     return items;

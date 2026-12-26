@@ -318,6 +318,7 @@ def test_receipt_pdf_cancelled_still_renders(fin, login, client):
     (100, "cent"), (200, "deux cents"), (280, "deux cent quatre-vingts"), (1000, "mille"), (2000, "deux mille"),
     (80000, "quatre-vingt mille"), (50000, "cinquante mille"), (230000, "deux cent trente mille"),
     (1_500_000, "un million cinq cent mille"), (2_000_000, "deux millions"),
+    (1_000_000_000, "un milliard"), (2_350_000_000, "deux milliards trois cent cinquante millions"),
 ])
 def test_amount_in_words(n, txt):
     from apps.finance.receipt import words

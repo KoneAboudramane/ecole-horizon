@@ -1985,5 +1985,12 @@ export const DE: Record<string, string> = {
 "Avancer la photo {0}": "Foto {0} nach vorne",
 "Reculer la photo {0}": "Foto {0} nach hinten",
 "Retirer la photo {0}": "Foto {0} entfernen",
-"Page d’accueil : ajoutez jusqu’à 6 photos de l’école, qui défilent en fond de la page publique. Rangez-les avec « Avant » et « Après », ajoutez une légende si vous le souhaitez.": "Startseite: Fügen Sie bis zu 6 Fotos der Schule hinzu, die im Hintergrund der öffentlichen Seite wechseln. Ordnen Sie sie mit „Früher“ und „Später“ und fügen Sie bei Bedarf eine Bildunterschrift hinzu."
+"Page d’accueil : ajoutez jusqu’à 6 photos de l’école, qui défilent en fond de la page publique. Rangez-les avec « Avant » et « Après », ajoutez une légende si vous le souhaitez.": "Startseite: Fügen Sie bis zu 6 Fotos der Schule hinzu, die im Hintergrund der öffentlichen Seite wechseln. Ordnen Sie sie mit „Früher“ und „Später“ und fügen Sie bei Bedarf eine Bildunterschrift hinzu.",
+"Fin d’année et nouvelle année": "Jahresende und neues Schuljahr",
+"Bilan de fin d’année": "Jahresabschluss",
+"Voir l’échéancier": "Zahlungsplan ansehen",
+"Comment payer": "So bezahlen Sie",
+"Réglez à la comptabilité de l’école. Vous recevez un reçu numéroté, qui apparaît ensuite sur cette page.": "Zahlen Sie in der Buchhaltung der Schule. Sie erhalten eine nummerierte Quittung, die danach auf dieser Seite erscheint.",
+"Encaissements de la scolarité. Chaque paiement génère un reçu numéroté.": "Schulgeldeinnahmen. Jede Zahlung erzeugt eine nummerierte Quittung.",
+"Consultez les notes et les moyennes, classe par classe.": "Sehen Sie Noten und Durchschnitte Klasse für Klasse ein.",
 };
