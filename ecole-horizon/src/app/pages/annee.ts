@@ -41,7 +41,7 @@ type Etat = 'paye' | 'attente' | 'valide' | 'tous';
     </ol>
     @if (msg()) { <div class="banner ok">{{ msg() }}</div> }
     @if (err()) { <div class="banner bad">{{ err() }}</div> }
-    @if (plan()?.last; as l) {
+    @if (rentree(); as l) {
       <div class="card pad row">
         <p class="grow small">Le passage <b>{{ l.from_year }} → {{ l.to_year }}</b> a été appliqué le {{ when(l.date) }}.
           @if (l.can_undo) { Vous pouvez encore l’annuler tant que la nouvelle année est vide. } @else { <span class="muted">{{ l.reason }}</span> }</p>
@@ -57,15 +57,15 @@ type Etat = 'paye' | 'attente' | 'valide' | 'tous';
       }
       @case (2) {
         @if (plan(); as p) {
-          @if (p.last) {
-            <div class="card pad row"><p class="grow">Le passage vers <b>{{ p.last.to_year }}</b> est déjà fait. Il reste à répartir les élèves dans les classes.</p>
+          @if (rentree(); as l) {
+            <div class="card pad row"><p class="grow">Le passage vers <b>{{ l.to_year }}</b> est déjà fait. Il reste à répartir les élèves dans les classes.</p>
               <button class="btn primary" (click)="go(3)">Aller à la répartition</button></div>
           } @else {
             <div class="card pad stack">
               <div class="row">
                 <label class="field"><span>Année qui se termine</span><input [value]="p.from_year" disabled /></label>
                 <label class="field"><span>Nouvelle année</span><input name="to" [(ngModel)]="toYear" placeholder="2027-2028" /></label>
-                <p class="small muted grow">Chaque élève qui reste est inscrit à son nouveau niveau (supérieur, ou le même s’il redouble), <b>sans classe</b> : la classe se choisit à l’étape 3.
+                <p class="small muted grow">Chaque élève qui reste est inscrit à son nouveau niveau (supérieur, ou le même s’il redouble), <b>sans classe</b> : la classe se choisit à l’étape 5.
                   Les périodes et les échéances sont reprises avec un an de plus, l’année qui se termine est verrouillée et le solde impayé de chacun est reporté.</p>
               </div>
             </div>
@@ -99,7 +99,7 @@ type Etat = 'paye' | 'attente' | 'valide' | 'tous';
                 } @else {
                   <h2>Confirmer le passage {{ p.from_year }} → {{ toYear }}</h2>
                   <ul>@for (k of kpis(); track k.key) { <li>{{ k.n }} · {{ k.label }}</li> }</ul>
-                  <p class="small">La nouvelle année sera créée et deviendra l’année en cours. Les élèves qui restent seront « à placer » jusqu’à l’étape 3.
+                  <p class="small">La nouvelle année sera créée et deviendra l’année en cours. Les élèves qui restent seront « à placer » jusqu’à l’étape 5.
                     Vous pourrez annuler tant qu’aucun nouvel élève, paiement ou note n’y aura été enregistré.</p>
                   <div class="row"><button class="btn" (click)="confirming.set(false)">Revenir à la correction</button>
                     <button class="btn primary" [disabled]="busy()" (click)="apply()">Appliquer le passage</button></div>
@@ -291,12 +291,18 @@ export class AnneePage {
     this.lines.set(r.plan.rows.map((x) => ({ ...x, sel: x.action ?? '' })));
     this.place.set(p.state ?? null);
     if (p.state && !p.state.levels.some((l) => l.level === this.level())) this.pickLevel(p.state.levels[0]?.level ?? '');
-    if (first && (r.plan.last || (p.state?.total ?? 0) > 0)) this.step.set(3);       // passage déjà fait : on reprend aux réinscriptions
+    if (first && (this.rentree() || (p.state?.total ?? 0) > 0)) this.step.set(3);       // passage déjà fait : on reprend aux réinscriptions
   }
   go(n: Step): void { this.step.set(n); this.msg.set(''); if (n !== 1) void this.load(); }
 
+  /** Le passage qui a ouvert l'année en cours, tant que la rentrée n'est pas terminée : on peut encore l'annuler, ou des élèves
+   *  attendent une classe. Ensuite l'année suit son cours et la page prépare le passage suivant. */
+  rentree = computed(() => {
+    const last = this.plan()?.last;
+    return last && (last.can_undo || (this.place()?.total ?? 0) > 0) ? last : null;
+  });
   steps = computed(() => {
-    const done = !!this.plan()?.last, left = this.place()?.total ?? 0;
+    const done = !!this.rentree(), left = this.place()?.total ?? 0;
     const st = this.place();
     const reins = { n: 3 as Step, title: 'Réinscriptions', state: st?.total ? `${st.paid} à valider · ${st.waiting} en attente` : 'Rien à valider', done: !!st?.total && !st.paid && !st.waiting };
     const eff = { n: 4 as Step, title: 'Effectifs', state: this.effectifs().some((r) => r.manque > 0) ? 'Des classes manquent' : 'Places par niveau', done: false };
@@ -304,7 +310,7 @@ export class AnneePage {
     if (!this.full) return [reins, eff, rep];
     return [
       { n: 1 as Step, title: 'Bilan de l’année', state: done ? 'Année précédente close' : 'Admis, redoublants, exclus par classe', done },
-      { n: 2 as Step, title: 'Passage', state: done ? `Fait : ${this.plan()!.last!.to_year}` : 'Créer la nouvelle année', done },
+      { n: 2 as Step, title: 'Passage', state: done ? `Fait : ${this.rentree()!.to_year}` : 'Créer la nouvelle année', done },
       reins, eff, rep,
     ];
   });

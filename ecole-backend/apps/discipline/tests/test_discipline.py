@@ -73,3 +73,12 @@ def test_validation(school, users, login, client):
     assert client.post("/api/v1/incidents/", body(school, description=" "), format="json").status_code == 400
     assert client.post("/api/v1/incidents/", body(school, date="2999-01-01"), format="json").status_code == 400
     assert client.post("/api/v1/incidents/", body(school, type="inconnu"), format="json").status_code == 400
+
+
+def test_founder_reads_incidents_only(school, users, login, client):
+    login(users["educateur"])
+    r = client.post("/api/v1/incidents/", body(school, gravite="grave"), format="json")
+    login(users["fondateur"])
+    assert len(client.get("/api/v1/incidents/").data["results"]) == 1
+    assert client.post("/api/v1/incidents/", body(school), format="json").status_code == 403
+    assert client.post(f"/api/v1/incidents/{r.data['id']}/decide/", {"accept": True}, format="json").status_code == 403

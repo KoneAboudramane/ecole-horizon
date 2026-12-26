@@ -100,7 +100,7 @@ describe('Correspondances API → interface', () => {
       messages: [{ id: 1, sender: 3, sender_name: 'Parent', text: 'Bonjour', created: '2026-10-05T23:48:10Z' }] }, '4');
     expect(th).toMatchObject({ id: '7', creatorId: '3', participantIds: ['3', '4'], unread: 1, names: { '3': 'Parent', '4': 'Directeur' } });
     expect(th.messages).toEqual([{ id: '1', fromId: '3', text: 'Bonjour', ts: '2026-10-05T23:48' }]);
-    expect(mapRecipient({ user: 9, name: 'M. X', sub: 'Parent de Y (6e A)', group: 'Parents', is_parent: true })).toEqual({ userId: '9', name: 'M. X', sub: 'Parent de Y (6e A)', group: 'Parents', classIds: [], isParent: true });
+    expect(mapRecipient({ user: 9, name: 'M. X', sub: 'Parent de Y (6e A)', group: 'Parents', is_parent: true, classes: [4] })).toEqual({ userId: '9', name: 'M. X', sub: 'Parent de Y (6e A)', group: 'Parents', classIds: ['4'], isParent: true });
   });
 
   it("convertit emploi du temps et cahier de textes", () => {

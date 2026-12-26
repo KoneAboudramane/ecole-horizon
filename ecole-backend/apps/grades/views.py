@@ -38,6 +38,12 @@ def sees_everything(user) -> bool:
     return has_perm(user, "grades.locked") or has_perm(user, "bulletins.gen")
 
 
+def reads_results(user) -> bool:
+    """Consultation des résultats de toute l'école : la direction, le secrétariat, et le fondateur (lecture seule, tant que
+    son rôle garde le droit « Voir les statistiques scolaires »)."""
+    return sees_everything(user) or (user.role == "fondateur" and has_perm(user, "stats.academic"))
+
+
 def teaches(user, school_class_id, subject_id=None) -> bool:
     qs = TeachingAssignment.objects.filter(teacher__user=user, school_class_id=school_class_id)
     return qs.filter(subject_id=subject_id).exists() if subject_id else qs.exists()
@@ -60,7 +66,7 @@ NOT_EVALUATOR = "Seul l’enseignant de cette évaluation peut saisir, modifier 
 
 
 def can_see_class(user, school_class_id) -> bool:
-    return sees_everything(user) or (user.role == "enseignant" and teaches(user, school_class_id))
+    return reads_results(user) or (user.role == "enseignant" and teaches(user, school_class_id))
 
 
 def current_term(code: str | None, year_label: str | None = None) -> Term:
@@ -586,14 +592,14 @@ def _class_payload(cl, term, only_pub, cfg, *, students=None, subjects=None, gen
 class OverviewView(APIView):
     """Tout ce qu'il faut pour afficher un trimestre (`?term=T1`), en un seul appel et selon les droits :
     évaluations, notes, appréciations, avis du conseil et statistiques calculées par le serveur.
-    Famille : ses enfants et les notes publiées. Enseignant : ses classes et ses matières. Direction : tout."""
+    Famille : ses enfants et les notes publiées. Enseignant : ses classes et ses matières. Direction et fondateur : tout."""
 
     def get(self, request):
         u = request.user
         term = current_term(request.query_params.get("term"), request.query_params.get("year"))
         cfg = SchoolSettings.load()
         family = u.role in ("parent", "eleve")
-        full = sees_everything(u)
+        full = reads_results(u)
         if family:
             kids = list(visible_students(u).select_related("school_class"))
             class_ids = {k.school_class_id for k in kids}
@@ -764,7 +770,7 @@ class DecisionView(APIView):
         cfg = SchoolSettings.load()
         if u.role in ("parent", "eleve"):
             students = visible_students(u)
-        elif has_perm(u, "decisions.write") or has_perm(u, "bulletins.gen"):
+        elif has_perm(u, "decisions.write") or reads_results(u):
             students = Student.objects.filter(active=True)
             if request.query_params.get("class"):
                 students = students.filter(school_class_id=request.query_params["class"])

@@ -499,3 +499,39 @@ def test_bulletin_template_imposed_by_school_for_families(world, login, client, 
     login(users["directeur"])
     assert client.get(url).status_code == 200
     assert seen == ["moderne", "moderne", "compact"]
+
+
+def test_appreciation_and_council_with_several_years(world, login, client, users):
+    """Plusieurs années dans la base : « T1 » désigne toujours la période de l'année en cours."""
+    from datetime import date
+    from apps.academics.models import SchoolYear
+    from apps.grades.models import Appreciation, CouncilComment
+    w, cur = world, SchoolYear.get_current()
+    old = SchoolYear.objects.create(label="2020-2021")
+    Term.objects.create(year=old, code="T1", label="1er trimestre", start=date(2020, 9, 1), end=date(2020, 12, 20))
+    assert SchoolYear.get_current().pk == cur.pk != old.pk
+    login(w["prof"])
+    r = client.put("/api/v1/appreciations/", {"student": w["A"].pk, "subject": w["ma"].pk, "term": "T1", "text": "Bien"}, format="json")
+    assert r.status_code == 200 and Appreciation.objects.get().term.year_id == cur.pk
+    login(users["directeur"])
+    r = client.put("/api/v1/council/", {"student": w["A"].pk, "term": "T1", "text": "Bravo"}, format="json")
+    assert r.status_code == 200 and CouncilComment.objects.get().term.year_id == cur.pk
+
+
+def test_founder_reads_results_but_changes_nothing(world, login, client, users):
+    w = world
+    ev = mk_eval(w, w["ma"], "devoir", published=True)
+    put(w, ev, A=14, B=8)
+    login(users["fondateur"])
+    o = client.get("/api/v1/overview/?term=T1")
+    assert o.status_code == 200 and o.data["stats"][str(w["c"].pk)]["pub"]["avg"] == 11
+    assert client.get(f"/api/v1/results/?class={w['c'].pk}&term=T1").status_code == 200
+    assert client.get("/api/v1/decisions/").status_code == 200
+    assert client.put(f"/api/v1/evaluations/{ev.pk}/grades/", {"values": {str(w["A"].pk): 20}}, format="json").status_code == 403
+    assert client.patch(f"/api/v1/evaluations/{ev.pk}/", {"title": "x"}, format="json").status_code == 403
+    assert client.post("/api/v1/evaluations/publish/", {"ids": [ev.pk], "published": False}, format="json").status_code == 403
+    assert client.put("/api/v1/council/", {"student": w["A"].pk, "term": "T1", "text": "x"}, format="json").status_code == 403
+    assert client.put("/api/v1/decisions/", {"student": w["A"].pk, "value": "admis"}, format="json").status_code == 403
+    for r in ("comptable", "educateur", "informatique", "personnel"):      # les autres rôles restent sans accès
+        login(users[r])
+        assert client.get("/api/v1/overview/?term=T1").status_code == 403, r

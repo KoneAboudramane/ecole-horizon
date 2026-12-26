@@ -238,7 +238,7 @@ export interface ApiAnnouncement { id: number; title: string; body: string; audi
 export const mapAnnouncement = (a: ApiAnnouncement): Announcement => ({ id: s(a.id), title: a.title, body: a.body, date: a.created.slice(0, 10), audience: a.audience, authorId: a.author ? s(a.author) : '', cursusNoms: a.cursus_noms ?? [] });
 export interface ApiThread { id: number; subject: string; creator: number; participants: { id: number; name: string }[]; last_message: { text: string; sender: number; created: string } | null; unread: number; updated: string; }
 export interface ApiThreadFull extends ApiThread { messages: { id: number; sender: number; sender_name: string; text: string; created: string }[]; }
-export interface ApiRecipient { user: number; name: string; sub: string; group: Candidate['group']; is_parent: boolean; }
+export interface ApiRecipient { user: number; name: string; sub: string; group: Candidate['group']; is_parent: boolean; classes?: number[]; }
 export function mapThread(t: ApiThreadFull | ApiThread, myId: string): Thread {
   const names: Record<string, string> = {};
   for (const p of t.participants) names[s(p.id)] = p.name;
@@ -250,7 +250,7 @@ export function mapThread(t: ApiThreadFull | ApiThread, myId: string): Thread {
     read: { [myId]: 0 }, names, unread: t.unread,
   };
 }
-export const mapRecipient = (r: ApiRecipient): Candidate => ({ userId: s(r.user), name: r.name, sub: r.sub, group: r.group, classIds: [], isParent: r.is_parent });
+export const mapRecipient = (r: ApiRecipient): Candidate => ({ userId: s(r.user), name: r.name, sub: r.sub, group: r.group, classIds: (r.classes ?? []).map(s), isParent: r.is_parent });
 
 // --- Emploi du temps et cahier de textes ---
 export interface ApiCell { id: number; school_class: number; day: number; slot: number; subject: number; room: string; }

@@ -100,9 +100,9 @@ def recipient_options(me) -> list[dict]:
         return []
     out: dict[int, dict] = {}
 
-    def add(user, sub, group, is_parent=False):
+    def add(user, sub, group, is_parent=False, classes=()):
         if user.pk != me.pk and user.is_active and user.pk not in out:
-            out[user.pk] = {"user": user.pk, "name": user.name, "sub": sub, "group": group, "is_parent": is_parent}
+            out[user.pk] = {"user": user.pk, "name": user.name, "sub": sub, "group": group, "is_parent": is_parent, "classes": list(classes)}
 
     if me.role == "parent":
         class_ids = set(Student.objects.filter(parent__user=me, active=True).values_list("school_class_id", flat=True))
@@ -126,10 +126,12 @@ def recipient_options(me) -> list[dict]:
     for s in studs:
         kid = f"{s.prenoms} ({s.class_label})"
         pu = s.parent.user
+        cls = [s.school_class_id] if s.school_class_id else []      # classes de ses enfants : filtre par classe de la messagerie
         if pu.pk in out:
             out[pu.pk]["sub"] += f", {kid}"
+            out[pu.pk]["classes"] += [c for c in cls if c not in out[pu.pk]["classes"]]
         else:
-            add(pu, f"Parent de {kid}", "Parents", True)
+            add(pu, f"Parent de {kid}", "Parents", True, cls)
     return list(out.values())
 
 
@@ -169,7 +171,8 @@ def my_threads(user):
 
 
 class RecipientsView(APIView):
-    @extend_schema(responses=inline_serializer("Recipient", {"user": serializers.IntegerField(), "name": serializers.CharField()}, many=True))
+    @extend_schema(responses=inline_serializer("Recipient", {"user": serializers.IntegerField(), "name": serializers.CharField(),
+                                                             "classes": serializers.ListField(child=serializers.IntegerField())}, many=True))
     def get(self, request):
         return Response(sorted(recipient_options(request.user), key=lambda c: (["Direction", "Vie scolaire", "Enseignants", "Personnel", "Parents"].index(c["group"]), c["name"])))
 

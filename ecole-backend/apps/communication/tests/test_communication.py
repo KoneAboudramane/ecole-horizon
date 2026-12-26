@@ -90,3 +90,10 @@ def test_send_restrictions(school, users, login, client):
     login(school["prof"])
     assert client.post(M + "threads/", {"recipients": [school["A"].parent.user.pk], "subject": " ", "text": "t"}, format="json").status_code == 400
     assert client.post(M + "threads/", {"recipients": [school["A"].parent.user.pk], "subject": "Devoirs", "text": "t"}, format="json").status_code == 201
+
+
+def test_recipients_carry_their_children_classes(school, users, login, client):
+    login(users["directeur"])
+    rows = {c["user"]: c for c in client.get(M + "recipients/").data}
+    assert rows[school["A"].parent.user.pk]["classes"] == [school["c"].pk]
+    assert rows[users["educateur"].pk]["classes"] == []

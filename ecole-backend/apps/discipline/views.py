@@ -60,14 +60,18 @@ def notify_family(inc: Incident):
 
 
 class IncidentList(generics.ListCreateAPIView):
-    """GET : éducateur et direction voient tout ; un parent voit uniquement les mesures **validées** de ses enfants.
+    """GET : éducateur, direction et fondateur voient tout ; un parent voit uniquement les mesures **validées** de ses enfants.
     POST : enregistre un incident ; grave ou exclusion temporaire → « à valider » par la direction."""
 
     serializer_class = IncidentSerializer
 
     def get_permissions(self):
         if self.request.method == "GET":
-            return [] if getattr(self.request.user, "role", "") == "parent" else [perm_required("discipline")()]
+            u = self.request.user
+            role = getattr(u, "role", "")
+            if role == "parent" or (role == "fondateur" and has_perm(u, "stats.vie")):
+                return []       # le fondateur consulte (statistiques de vie scolaire) sans pouvoir saisir ni décider
+            return [perm_required("discipline")()]
         return [perm_required("discipline")()]
 
     def get_queryset(self):

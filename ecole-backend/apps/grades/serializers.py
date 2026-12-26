@@ -74,14 +74,14 @@ class PublishSerializer(serializers.Serializer):
 
 class AppreciationInput(serializers.Serializer):
     student = serializers.PrimaryKeyRelatedField(queryset=Student.objects)
-    term = serializers.SlugRelatedField(slug_field="code", queryset=Term.objects)
+    term = CurrentTermField(slug_field="code")
     subject = serializers.PrimaryKeyRelatedField(queryset=Subject.objects)
     text = serializers.CharField(max_length=300, allow_blank=True)
 
 
 class CouncilInput(serializers.Serializer):
     student = serializers.PrimaryKeyRelatedField(queryset=Student.objects)
-    term = serializers.SlugRelatedField(slug_field="code", queryset=Term.objects)
+    term = CurrentTermField(slug_field="code")
     text = serializers.CharField(max_length=300, allow_blank=True)
 
 
