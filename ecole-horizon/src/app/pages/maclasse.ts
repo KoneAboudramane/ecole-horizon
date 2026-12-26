@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { FitHeight, Icon, Modal } from '../ui';
@@ -12,6 +12,7 @@ type Tab = 'res' | 'notes' | 'assiduite' | 'discipline' | 'conseil';
 @Component({
   selector: 'app-maclasse',
   imports: [FormsModule, Icon, Modal, FitHeight],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Ma classe</h1><p>Professeur principal{{ d() ? ' de la ' + d()!.className + ' · ' + d()!.termLabel : '' }}. Toutes les notes sont en lecture seule : elles restent à leur enseignant.</p></div>

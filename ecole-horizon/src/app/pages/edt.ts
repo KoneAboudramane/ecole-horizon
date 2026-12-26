@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal, FitHeight } from '../ui';
@@ -152,6 +152,7 @@ interface CellView { open: boolean; cell?: Cell; subject: string; line2: string;
       </div>
     </app-modal>
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .tt { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; min-width: 860px; }
     .tt th, .tt td { border-bottom: 1px solid var(--line); border-inline-end: 1px solid var(--line); padding: 4px; vertical-align: top; }

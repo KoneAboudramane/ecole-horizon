@@ -6,6 +6,8 @@ import io
 from reportlab.lib import colors
 from reportlab.lib.utils import ImageReader
 
+IMAGE_FORMATS = ("JPEG", "PNG", "WEBP")   # seuls formats jamais ouverts par le serveur : un TIFF piégé, renommé en PNG, est refusé
+
 
 def hue_color(hue: int, light: float = 0.30):
     r, g, b = colorsys.hls_to_rgb((hue % 360) / 360, light, 0.55)
@@ -16,7 +18,10 @@ def logo_reader(data_url: str):
     """Logo de l'école (data URL) ; un logo illisible ne doit jamais empêcher un document."""
     try:
         if data_url and data_url.startswith("data:image/"):
-            return ImageReader(io.BytesIO(base64.b64decode(data_url.split(",", 1)[1])))
+            from PIL import Image
+            raw = base64.b64decode(data_url.split(",", 1)[1])
+            Image.open(io.BytesIO(raw), formats=IMAGE_FORMATS).close()
+            return ImageReader(io.BytesIO(raw))
     except Exception:  # noqa: BLE001
         return None
     return None

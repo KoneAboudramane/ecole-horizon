@@ -3,6 +3,8 @@ from io import BytesIO
 
 from django.core.files.base import ContentFile
 
+from apps.core.pdfutil import IMAGE_FORMATS
+
 COTE = 800
 
 
@@ -11,7 +13,7 @@ def clean_photo(f) -> ContentFile | None:
     par l'expéditeur. None si le fichier n'est pas une image lisible."""
     from PIL import Image, ImageOps, UnidentifiedImageError
     try:
-        im = Image.open(f, formats=("JPEG", "PNG", "WEBP"))
+        im = Image.open(f, formats=IMAGE_FORMATS)
         im.load()
         im = ImageOps.exif_transpose(im)
         if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:   # fond blanc sous les parties transparentes

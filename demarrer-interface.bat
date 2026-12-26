@@ -5,7 +5,7 @@ cd /d "%~dp0ecole-horizon"
 
 where node >nul 2>nul
 if errorlevel 1 (
-  echo ERREUR : Node.js est introuvable. Installez Node.js 22 ou plus depuis nodejs.org,
+  echo ERREUR : Node.js est introuvable. Installez Node.js 24.15 ou plus depuis nodejs.org,
   echo puis relancez ce script.
   pause
   exit /b 1

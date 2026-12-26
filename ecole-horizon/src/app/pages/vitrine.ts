@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, output, signal } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ViewEncapsulation } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
@@ -474,6 +474,7 @@ const MARQUEE = ['Notes et bulletins', 'Absences du jour', 'Scolarité par tranc
     <a class="vt-totop" href="#top" (click)="scroll($event, 'top')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>Haut de page</a></div>
 </footer>
 </div>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
 .vt{--slate:hsl(var(--hue) 32% 15%);--slate-2:hsl(var(--hue) 28% 21%);--chalk:#f1efe6;--ink-stamp:#4338a8;--craie:#f2c14e;--paper:#fffdf7;--paper-ink:#1d2421;
   --vt-muted:color-mix(in srgb,var(--ink) 62%,var(--bg));background:var(--bg);color:var(--ink);font:18px/1.6 var(--font);min-height:100vh;text-align:left;overflow-x:clip}

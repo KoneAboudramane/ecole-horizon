@@ -1,4 +1,4 @@
-import { Component, computed, effect, ElementRef, HostListener, inject, Injectable, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, HostListener, inject, Injectable, input, signal, untracked, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PAGE_TITLE, PAGES, GUIDES, TOUR, faqFor, helpFor, searchHelp, seeAlso } from './help-content';
 import { PageId, ROLE_LABEL } from './models';
@@ -38,6 +38,7 @@ export class HelpState {
 @Component({
   selector: 'app-help',
   imports: [Icon],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<button type="button" class="icon-btn help-btn" (click)="h.toggle()" aria-label="Aide" title="Aide" [attr.aria-expanded]="h.open()"><app-icon name="help" /></button>`,
 })
 export class HelpButton { readonly h = inject(HelpState); }
@@ -141,6 +142,7 @@ export class HelpButton { readonly h = inject(HelpState); }
     </section>
   }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .help-scrim { position: fixed; inset: 0; background: var(--overlay); z-index: 70; }
     .help-panel { position: fixed; top: 0; inset-inline-end: 0; bottom: 0; width: min(440px, 100vw); z-index: 71; background: var(--surface); border-inline-start: 1px solid var(--line);

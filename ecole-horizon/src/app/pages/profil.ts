@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Avatar, Icon } from '../ui';
@@ -29,6 +29,7 @@ const MAX_FILE = 6 * 1024 * 1024;
     .pw-row button { position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); }
     .stack-form { display: grid; gap: 14px; max-width: 520px; }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Mon profil</h1><p>Votre photo, vos informations personnelles et votre mot de passe.</p></div></div>

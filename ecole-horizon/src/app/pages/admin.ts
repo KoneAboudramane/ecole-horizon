@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Store, Credential } from '../store';
@@ -18,6 +18,7 @@ import { termCoef } from '../engine';
 @Component({
   selector: 'app-classes',
   imports: [FitHeight, FormsModule, Modal, Icon, FileImport],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Classes</h1><p>{{ s.classes().length }} classes, {{ s.students().length }} élèves.</p></div>
@@ -112,6 +113,7 @@ export class ClassesPage {
 @Component({
   selector: 'app-matieres',
   imports: [FitHeight, FormsModule, Modal, Icon, FileImport],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Matières et coefficients</h1><p>Chaque école saisit ses propres matières. Les coefficients s’appliquent par niveau ou par série et pondèrent la moyenne générale.</p></div>
@@ -190,6 +192,7 @@ export class MatieresPage {
 @Component({
   selector: 'app-comptes',
   imports: [FitHeight, FormsModule, Modal, Icon, Avatar, FileImport, ListModal, NgTemplateOutlet],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Comptes utilisateurs</h1><p>Créez le personnel, désactivez un accès ou réinitialisez un mot de passe.</p></div>
@@ -493,6 +496,7 @@ export class ComptesPage {
     @if (!techOnly()) { <app-bulletin-reglages /> }
     <app-series-card />
   </div>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: '.logo-edit { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding-bottom: 6px; } .row-gap { display: flex; gap: 8px; flex-wrap: wrap; } label.btn { cursor: pointer; } label.btn.disabled { opacity: .5; pointer-events: none; } .per-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .per-row .grow { flex: 1 1 150px; min-width: 0; } .slot-row { display: flex; gap: 8px; align-items: center; } .slot-row .inline-input { width: 76px; flex: none; } .slot-row .grow { flex: 1; min-width: 0; } .days { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; } @media (max-width: 560px) { .slot-row { flex-wrap: wrap; } .slot-row .grow { flex-basis: 100%; order: 5; } } .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-inline-end: 7px; vertical-align: -1px; }',
 })
 export class ParametresPage {
@@ -620,6 +624,7 @@ export class ParametresPage {
 @Component({
   selector: 'app-annonces',
   imports: [FormsModule, Modal, Icon],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Annonces</h1><p>Informations de l’école destinées aux familles et au personnel.</p></div>
@@ -677,6 +682,7 @@ export class AnnoncesPage {
 @Component({
   selector: 'app-journal',
   imports: [FitHeight, FormsModule, Icon, ListModal, NgTemplateOutlet],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Journal d’activité</h1><p>Trace des actions sensibles : notes, publications, paiements, comptes.</p></div>

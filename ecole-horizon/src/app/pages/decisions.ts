@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store, YEAR_OPEN_MSG } from '../store';
 import { Icon, FitHeight, Modal } from '../ui';
@@ -36,6 +36,7 @@ const GROUPS: { key: Etat; label: string; hint: string }[] = [
     .dec .excl { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
     .syn td, .syn th { padding: 7px 10px; } .syn tr { cursor: pointer; } .syn tr.on td { background: var(--brand-tint); }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div [class.page]="!embedded()">
     @if (!embedded()) {

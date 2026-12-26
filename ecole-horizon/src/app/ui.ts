@@ -1,5 +1,5 @@
 import { LANGS, Lang, lang, setLang } from './i18n/i18n';
-import { AfterViewInit, Component, Directive, ElementRef, OnDestroy, TemplateRef, inject, input, output, viewChild, computed, signal } from '@angular/core';
+import { AfterViewInit, Component, Directive, ElementRef, OnDestroy, TemplateRef, inject, input, output, viewChild, computed, signal, ChangeDetectionStrategy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 
 const ICONS: Record<string, string[]> = {
@@ -49,6 +49,7 @@ const ICONS: Record<string, string[]> = {
   template: `<svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     @for (d of paths(); track $index) { <path [attr.d]="d" /> }
   </svg>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: ':host { display: inline-flex; flex: none; } svg { display: block; }',
 })
 export class Icon {
@@ -67,6 +68,7 @@ export class Icon {
     '[style.font-size.px]': 'size() * 0.38',
     '[style.--h]': 'hue()',
   },
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: ':host { overflow: hidden; } img { width: 100%; height: 100%; object-fit: cover; display: block; }',
 })
 export class Avatar {
@@ -134,6 +136,7 @@ export class FitHeight implements AfterViewInit, OnDestroy {
       </div>
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: '.dialog-foot:empty { display: none; }',
 })
 export class Modal implements AfterViewInit {
@@ -161,6 +164,7 @@ const plain = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
 @Component({
   selector: 'app-list-modal',
   imports: [Modal, Icon, NgTemplateOutlet],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <app-modal [title]="title() + ' · ' + items().length" size="xl" (closed)="closed.emit()">
     <div class="lm-bar">
@@ -208,6 +212,7 @@ export class ListModal<T> {
 @Component({
   selector: 'app-lang',
   imports: [Icon],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<label class="lang-sel"><app-icon name="globe" [size]="16" />
     <select [value]="lang()" (change)="pick($any($event.target).value)" aria-label="Langue">
       @for (l of langs; track l.id) { <option [value]="l.id" [selected]="l.id === lang()">{{ l.label }}</option> }
@@ -256,6 +261,7 @@ function applyTheme(m: ThemeMode, save: boolean): void {
       </div>
     }
   </div>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `.pop-host { position: relative; } .pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; } .pop-item { display: flex; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 14px; cursor: pointer; font-size: 14px; color: var(--ink); } .pop-item:last-child { border-bottom: 0; } .pop-item:hover { background: var(--surface-2); } :host-context(html[dir=rtl]) .pop { right: auto; left: 0; } :host-context(.side-tools) .pop { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; } .theme-pop { width: 190px; } .theme-item { flex-direction: row !important; align-items: center; gap: 10px !important; } .theme-item.on { color: var(--brand); font-weight: 600; } .scrim-clear { position: fixed; inset: 0; z-index: 49; }`,
 })
 export class ThemeToggle {
@@ -278,6 +284,7 @@ export class ThemeToggle {
   selector: 'app-logo',
   template: `@if (src()) { <img [src]="src()" alt="Logo de l’école" /> } @else { <span class="ph"><b>H</b>@if (size() >= 80) { <small>Logo de l’école</small> }</span> }`,
   host: { class: 'school-logo', '[class.blank]': '!src()', '[style.width.px]': 'size()', '[style.height.px]': 'size()', '[style.--sz.px]': 'size()' },
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `:host { display: grid; place-items: center; border-radius: 22%; overflow: hidden; background: #fff; border: 1px solid var(--line); flex: none; }
     :host(.blank) { background: var(--brand); border-color: transparent; box-shadow: inset 0 -4px 0 var(--accent); }
     img { width: 86%; height: 86%; object-fit: contain; display: block; }

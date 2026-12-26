@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Push } from './push';
 import { Store } from './store';
 import { Icon } from './ui';
@@ -44,6 +44,7 @@ const HIDE = 'ecole.push.masque';
       }
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .push-cta { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; background: var(--surface-2); }
     .push-cta > span { flex: 1; display: inline-flex; align-items: center; gap: 6px; }

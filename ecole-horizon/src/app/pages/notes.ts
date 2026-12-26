@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { FitHeight, Icon, Modal } from '../ui';
@@ -84,6 +84,7 @@ import { BAREMES, BAREME_MAX, mention, sur20 } from '../engine';
       <div footer><span class="small muted grow">{{ filled() }} saisie(s) · {{ nErr() }} erreur(s)</span><button class="btn ghost" (click)="grid.set(null)">Annuler</button><button class="btn primary" [disabled]="nErr() > 0" (click)="saveGrid()">Enregistrer</button></div>
     </app-modal>
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: '.bad-input { border-color: var(--bad) !important; }',
 })
 export class NotesTeacher {
@@ -158,6 +159,7 @@ export class NotesTeacher {
 @Component({
   selector: 'app-notes-admin',
   imports: [FormsModule, Icon, Modal, FitHeight],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>{{ s.role() === 'fondateur' ? 'Résultats' : 'Notes et publication' }}</h1><p>@if (s.can('publish')) { Contrôlez les notes saisies, publiez-les aux familles et verrouillez la période. } @else { Consultez les notes et les moyennes, classe par classe. }</p></div>
@@ -264,6 +266,7 @@ function confirmLock(_label: string): boolean { return true; }
 // ---------- Parent / élève : consultation ----------
 @Component({
   selector: 'app-notes-view',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   @if (kid(); as k) {
   <div class="page">
@@ -307,6 +310,7 @@ export class NotesView {
 @Component({
   selector: 'app-notes',
   imports: [NotesTeacher, NotesAdmin, NotesView],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `@switch (s.role()) { @case ('enseignant') { <app-notes-teacher /> } @case ('admin') { <app-notes-admin /> } @case ('directeur') { <app-notes-admin /> } @case ('fondateur') { <app-notes-admin /> } @case ('personnel') { <app-notes-admin /> } @default { <app-notes-view /> } }`,
 })
 export class NotesPage { readonly s = inject(Store); }

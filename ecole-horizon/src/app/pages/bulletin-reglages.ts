@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { BLOCS, Bloc, BulletinConfig, COLONNES, Colonne, normalizeBulletin } from '../bulletin-config';
@@ -77,6 +77,7 @@ const SCIENCES = /math|phys|chim|svt|scien|bio|info|techno|calcul/i;
     .cols input[type=text] { width: 100%; }
     @media (max-width: 640px) { .cols { grid-template-columns: auto minmax(0, 1fr); } .cols .t { grid-column: 2; } }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="card pad stack"><h2>Présentation du bulletin</h2>
     <p class="small muted" style="margin:0">Adaptez le bulletin aux habitudes de l’école : groupes de matières, colonnes, titres et blocs. Le calcul des moyennes ne change pas.

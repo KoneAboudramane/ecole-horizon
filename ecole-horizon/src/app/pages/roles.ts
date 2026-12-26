@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal, FitHeight } from '../ui';
@@ -8,6 +8,7 @@ import { pagesOpenedBy } from '../nav-perms';
 @Component({
   selector: 'app-roles',
   imports: [FitHeight, FormsModule, Icon, Modal],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Rôles et accès</h1><p>Choisissez ce que chaque rôle de l’école peut faire. Les changements s’appliquent dès la prochaine action des personnes concernées.</p></div>

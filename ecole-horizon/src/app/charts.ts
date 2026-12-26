@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, signal, ChangeDetectionStrategy } from '@angular/core';
 
 export interface Serie { name: string; values: (number | null)[]; color?: string; }
 
@@ -91,6 +91,7 @@ interface Bar { path: string; color: string; si: number; i: number; }
     }
     @if (!empty()) { <button type="button" class="link tiny" (click)="table.set(!table())">{{ table() ? 'Voir le graphique' : 'Voir en tableau' }}</button> }
   </figure>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     :host { display: block; }
     .chart { margin: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -280,6 +281,7 @@ export class Chart {
     </svg>
   }`,
   host: { class: 'spark' },
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `:host { display: block; margin-top: 6px; } svg { width: 100%; height: 34px; display: block; overflow: visible; }`,
 })
 export class Spark {

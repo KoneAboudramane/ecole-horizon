@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, FitHeight } from '../ui';
@@ -66,6 +66,7 @@ import { PlanMiss, PlanRow, Planning, RepartitionSubject, TeacherLoad } from '..
       </div>
     }
   </div>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `ul.miss { margin: 4px 0 0; padding-inline-start: 18px; } .num-in { width: 84px; } .bad-text { color: var(--danger, #b3261e); font-weight: 700; }
     .check { display: flex; gap: 8px; align-items: center; font-size: 14px; }`,
 })

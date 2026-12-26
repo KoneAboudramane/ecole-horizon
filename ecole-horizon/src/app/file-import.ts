@@ -1,4 +1,4 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Icon, Modal } from './ui';
 import { Credential, ImportKind, ImportReport, Store } from './store';
 import { toCsv } from './format';
@@ -7,6 +7,7 @@ import { toCsv } from './format';
 @Component({
   selector: 'app-file-import',
   imports: [Modal, Icon],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <app-modal [title]="title()" size="xl" (closed)="closed.emit()">
     @if (done()) {

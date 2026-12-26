@@ -13,7 +13,7 @@ ecole-plateforme/
 
 ## Tester sur votre ordinateur (Windows)
 
-À installer une seule fois : **Python 3.12 ou plus** (cochez « Add python.exe to PATH ») et **Node.js 22 ou plus**.
+À installer une seule fois : **Python 3.12 ou plus** (cochez « Add python.exe to PATH ») et **Node.js 24.15 ou plus** (ou 22.22.3 et plus dans la série 22).
 
 1. Double-cliquez sur **`demarrer-tout.bat`**. Deux fenêtres s'ouvrent : le serveur et l'interface.
    (Vous pouvez aussi lancer `demarrer-serveur.bat` puis `demarrer-interface.bat` séparément.)

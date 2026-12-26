@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Store } from '../store';
 import { Icon, ListModal } from '../ui';
 import { Spark } from '../charts';
@@ -264,6 +264,7 @@ import { PushCta } from '../push-cta';
     @case ('annonces') { <app-list-modal title="Annonces de l’école" [items]="s.myAnnouncements()" [head]="annHead" [row]="annRow" [text]="annText" [cols]="3"
         placeholder="Titre ou contenu de l’annonce" [pageLabel]="canOpen('annonces') ? 'Annonces' : ''" (openPage)="goFull('annonces')" (closed)="full.set(null)" /> }
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .bar-row { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; }
     .bar-label { font-size: 13px; font-weight: 600; } .bar-label.wide { min-width: 96px; }

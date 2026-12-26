@@ -78,8 +78,10 @@ def public_accueil(request) -> dict:
 def shrink(f) -> ContentFile:
     """Réduit l'image (1920 px au plus), la remet dans le bon sens et la réenregistre en JPEG : les métadonnées (lieu GPS, appareil) disparaissent."""
     from PIL import Image, ImageOps, UnidentifiedImageError
+
+    from .pdfutil import IMAGE_FORMATS
     try:
-        im = Image.open(f)
+        im = Image.open(f, formats=IMAGE_FORMATS)
         im.load()
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise ValidationError({"detail": "Fichier illisible : ce n’est pas une image valide."}) from None

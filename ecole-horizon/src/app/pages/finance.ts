@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal, OnDestroy } from '@angular/core';
+import { Component, computed, inject, input, signal, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
@@ -19,6 +19,7 @@ void fullHtml;
 // ---------- Tableau « payé / reste » d'un reçu ----------
 @Component({
   selector: 'app-detail-recu',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   @if (d(); as d) {
     <div class="table-wrap"><table class="table"><thead><tr><th>Échéance</th><th class="num">Dû</th><th class="num">Déjà payé</th><th class="num">Ce reçu</th><th class="num">Reste</th></tr></thead><tbody>
@@ -43,6 +44,7 @@ export class DetailRecu {
 @Component({
   selector: 'app-paiements',
   imports: [FitHeight, FormsModule, Icon, Modal, FileImport, DetailRecu, ListModal, NgTemplateOutlet],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Paiements</h1><p>Encaissements de la scolarité. Chaque paiement génère un reçu numéroté.</p></div>
@@ -234,6 +236,7 @@ export class PaiementsPage {
 @Component({
   selector: 'app-caisse',
   imports: [FitHeight, FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Caisse du jour</h1><p>Encaissements de la journée par moyen de paiement, et clôture avec les espèces réellement comptées.</p></div>
@@ -289,6 +292,7 @@ export class CaissePage {
 @Component({
   selector: 'app-impayes',
   imports: [FitHeight, FormsModule, Icon],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Impayés</h1><p>Familles ayant une échéance dépassée au {{ dateFr(s.today) }}.</p></div>
@@ -385,6 +389,7 @@ export class ImpayesPage {
         @for (d of dates(); track d.k) { <label class="field"><span>{{ d.l }}</span><input type="date" [disabled]="!s.can('tarifs.write')" [ngModel]="s.feeDates()[d.k]" (change)="saveDate(d.k, $any($event.target).value)" /></label> }
       </div></div>
   </div>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: '.tr-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .tr-row .grow { flex: 1 1 160px; min-width: 0; } .tr-row .inline-input { width: 80px !important; }',
 })
 export class TarifsPage {
@@ -421,6 +426,7 @@ export class TarifsPage {
 @Component({
   selector: 'app-rapprochement',
   imports: [FitHeight, FormsModule, Modal],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Rapprochement</h1><p>Comparez le relevé de l’agrégateur de paiement mobile (Orange, MTN, Moov, Wave) aux paiements enregistrés.</p></div>
@@ -565,6 +571,7 @@ const OPS: { id: PayMode; name: string; color: string; code: string }[] = [
       <div footer><button class="btn ghost" (click)="stmt.set(null)">Fermer</button><button class="btn primary" (click)="printStatement()">Télécharger</button></div>
     </app-modal>
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .ops { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .op { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; font-weight: 600; }

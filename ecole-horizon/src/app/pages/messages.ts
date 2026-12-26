@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Avatar, Icon, Modal } from '../ui';
@@ -93,6 +93,7 @@ type Box = 'recus' | 'envoyes';
       <div footer><button type="button" class="btn ghost" (click)="composing.set(false)">Annuler</button><button type="button" class="btn primary" (click)="send()">Envoyer</button></div>
     </app-modal>
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .layout { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 14px; align-items: start; }
     .list { overflow: hidden; }

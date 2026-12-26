@@ -1,4 +1,4 @@
-import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal } from '../ui';
@@ -15,6 +15,7 @@ const when = (iso: string | null): string => {
 @Component({
   selector: 'app-cours',
   imports: [FormsModule, Icon, Modal],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Supports de cours</h1><p>{{ intro() }}</p></div>

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal, FitHeight } from '../ui';
@@ -8,6 +8,7 @@ import { DEFAULT_BAREMES, GRAVITE_LABEL, Gravite, INCIDENT_LABEL, Incident, Inci
 @Component({
   selector: 'app-discipline',
   imports: [FitHeight, FormsModule, Icon, Modal],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Discipline</h1><p>Incidents et sanctions. Les sanctions graves et les exclusions temporaires sont soumises à la validation de la direction avant d’être communiquées aux familles.</p></div>

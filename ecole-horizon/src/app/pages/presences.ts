@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal, FitHeight } from '../ui';
@@ -63,6 +63,7 @@ type St = 'P' | 'A' | 'R';
     </div>
     }
   </div>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `ul.lessons { list-style: none; margin: 0; padding: 0; }
     button.lesson { display: flex; gap: 12px; align-items: center; width: 100%; padding: 12px 18px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: start; cursor: pointer; color: var(--ink); }
     button.lesson:hover:not(:disabled) { background: var(--surface-2); } button.lesson.on { background: var(--accent-tint); box-shadow: inset 4px 0 0 var(--brand); } button.lesson:disabled { opacity: 0.6; cursor: default; }
@@ -130,6 +131,7 @@ export class AppelPage {
   selector: 'app-presences',
   imports: [FitHeight, FormsModule, Icon, Modal],
   styles: `tr.click { cursor: pointer; } tr.click:hover td { background: var(--surface-2); }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
   @if (staff()) {

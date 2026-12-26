@@ -8,6 +8,8 @@ import re
 
 from reportlab.lib.utils import ImageReader
 
+from apps.core.pdfutil import IMAGE_FORMATS
+
 KEYS = ("banniere", "filigrane", "signature", "tampon")
 LABELS = {"banniere": "la bannière", "filigrane": "le filigrane", "signature": "la signature", "tampon": "le tampon"}
 MAX_CHARS = {"banniere": 700_000, "filigrane": 500_000, "signature": 250_000, "tampon": 350_000}   # ≈ 500, 370, 180 et 260 Ko
@@ -16,7 +18,7 @@ DATA_URL = re.compile(r"data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+")
 
 def _pil(data_url: str):
     from PIL import Image
-    img = Image.open(io.BytesIO(base64.b64decode(data_url.split(",", 1)[1])))
+    img = Image.open(io.BytesIO(base64.b64decode(data_url.split(",", 1)[1])), formats=IMAGE_FORMATS)
     img.load()
     return img
 

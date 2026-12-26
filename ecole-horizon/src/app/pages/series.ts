@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal } from '../ui';
@@ -85,6 +85,7 @@ interface LevelForm { id?: string; name: string; cycle: 'college' | 'lycee'; has
     </app-modal>
   }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `:host { display: block; margin-top: 16px; }
     .serie-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2, transparent); }
     .serie-tag .link { padding: 0; }`,

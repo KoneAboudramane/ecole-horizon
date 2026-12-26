@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Chart, Serie } from '../charts';
@@ -79,7 +79,7 @@ const weekStart = (iso: string): string => {
 
     @if (role() === 'enseignant') {
       <div class="card pad row"><label class="field"><span>Classe et matière</span>
-        <select [ngModel]="curAsg()?.id" (ngModelChange)="asgId.set($event)">@for (a of teacherAsg(); track a.id) { <option [value]="a.id">{{ a.label }}</option> }</select></label></div>
+        <select [ngModel]="$safeNavigationMigration(curAsg()?.id)" (ngModelChange)="asgId.set($event)">@for (a of teacherAsg(); track a.id) { <option [value]="a.id">{{ a.label }}</option> }</select></label></div>
       <div class="grid two">
         <div class="card pad stack"><div><h3>Moyenne de la matière par classe</h3><p class="small muted">Toutes vos classes. Trait pointillé : 10/20.</p></div>
           <app-chart type="hbar" [labels]="tClassAvg().labels" [series]="tClassAvg().series" [yMax]="20" [refLine]="10" [fmt]="note" label="Moyenne de la matière par classe" /></div>
@@ -122,6 +122,7 @@ const weekStart = (iso: string): string => {
       </div>
     }
   </div>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `.sec { margin-top: 6px; } .wide { grid-column: 1 / -1; }`,
 })
 export class StatsPage {

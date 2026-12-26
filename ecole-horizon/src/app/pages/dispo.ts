@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, model, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, model, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal } from '../ui';
@@ -29,6 +29,7 @@ const LABEL: Record<string, string> = { '': 'Disponible', p: 'Plutôt pas', x: '
         </tr>
       }
     </tbody></table></div>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .legend { display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; color: var(--muted); margin-bottom: 8px; }
     .k { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); }
@@ -126,6 +127,7 @@ export class DispoGridEditor {
         <button type="button" class="btn primary" [disabled]="saving()" (click)="saveOther(t)">Enregistrer</button></div>
     </app-modal>
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .card-head.flat { padding: 0; border: 0; }
     .settings { align-items: flex-end; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }

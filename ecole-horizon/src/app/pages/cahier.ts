@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal } from '../ui';
@@ -114,6 +114,7 @@ interface Form { classId: string; subjectId: string; date: string; content: stri
       <div footer><button type="button" class="btn ghost" (click)="deleting.set(null)">Annuler</button><button type="button" class="btn danger" (click)="confirmDelete()">Supprimer</button></div>
     </app-modal>
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .pill.subj { background: color-mix(in srgb, hsl(var(--h, 155) 60% 50%) 18%, var(--surface)); color: var(--ink); border: 1px solid color-mix(in srgb, hsl(var(--h, 155) 50% 42%) 40%, var(--line)); }
     ul.todo, ul.sessions { list-style: none; margin: 0; padding: 0; }

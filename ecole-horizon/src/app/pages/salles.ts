@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal, FitHeight } from '../ui';
@@ -59,6 +59,7 @@ interface RoomForm { id: string | null; name: string; capacity: number; kind: Ro
       <div footer><button type="button" class="btn ghost" (click)="deleting.set(null)">Annuler</button><button type="button" class="btn danger" (click)="confirmDelete()">Supprimer</button></div>
     </app-modal>
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `.class-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }`,
 })
 export class SallesCard {

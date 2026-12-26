@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ImportReport, Store, Credential, NewStudentForm } from '../store';
@@ -24,6 +24,7 @@ DIALLO;Aïcha;F;15/11/2011;Korhogo;6e A;Diallo Moussa;07123`;
 @Component({
   selector: 'app-eleves',
   imports: [FormsModule, Icon, Avatar, Modal, FitHeight, ListModal, NgTemplateOutlet],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Élèves</h1><p>{{ list().length }} élève(s) affiché(s) sur {{ s.students().length }}.</p></div>
@@ -269,6 +270,7 @@ export class ElevesPage {
 @Component({
   selector: 'app-fiche',
   imports: [FormsModule, Avatar, Modal, Chart],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   @if (st(); as e) {
   <div class="page">

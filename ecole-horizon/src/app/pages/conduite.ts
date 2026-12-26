@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal, FitHeight } from '../ui';
@@ -79,6 +79,7 @@ import { ConductRow, ConductSheet, DEFAULT_BAREMES, Educator, SANCTION_LABEL, Sa
       <div footer><button class="btn ghost" (click)="adding.set(null)">Annuler</button><button class="btn primary" (click)="addSave()">Retirer {{ pts }} point(s)</button></div>
     </app-modal>
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: '.warn-text { color: var(--warn, #b45309); font-weight: 600; } .bad-text { color: var(--bad); }',
 })
 export class ConduitePage {
@@ -132,6 +133,7 @@ export class ConduitePage {
 @Component({
   selector: 'app-educateurs',
   imports: [FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Éducateurs et leurs classes</h1><p>Chaque éducateur ne gère que les classes qui lui sont confiées : appel, justificatifs, discipline et conduite. Sans classe attribuée, il voit toute l’école.</p></div></div>
@@ -176,6 +178,7 @@ export class EducateursPage {
 @Component({
   selector: 'app-conduite-reglages',
   imports: [FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="card pad stack"><h2>Conduite</h2>
     <div class="form-grid">

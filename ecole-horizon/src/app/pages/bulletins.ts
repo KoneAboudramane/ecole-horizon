@@ -1,4 +1,4 @@
-import { Component, ViewEncapsulation, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, ViewEncapsulation, computed, effect, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { BulletinAccess, Store } from '../store';
@@ -17,6 +17,7 @@ const TEMPLATES: { id: TemplateId; n: string; d: string }[] = [
   selector: 'app-bulletin',
   encapsulation: ViewEncapsulation.None,
   styles: [BULLETIN_CSS + '.bl-wrap { overflow-x: auto; padding-bottom: 4px; } .bl-wrap .bl { min-width: 640px; }'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<div class="bl-wrap" [innerHTML]="html()"></div>`,
 })
 export class BulletinView {
@@ -61,6 +62,7 @@ export class BulletinView {
       .bull-side { position: static; }
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
   @switch (s.role()) {

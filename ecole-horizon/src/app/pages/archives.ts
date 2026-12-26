@@ -1,5 +1,5 @@
 import { FitHeight } from '../ui';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store, ArchiveData } from '../store';
 import { fnum } from '../format';
@@ -8,6 +8,7 @@ import { DECISION_LABEL, DecisionValue } from '../engine';
 @Component({
   selector: 'app-archives',
   imports: [FitHeight, FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Années précédentes</h1>

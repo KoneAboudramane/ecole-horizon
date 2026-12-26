@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal } from '../ui';
@@ -228,6 +228,7 @@ interface KindForm { id: string | null; name: string; levels: string[]; perSerie
       <div footer><button type="button" class="btn ghost" (click)="confirm.set(null)">Annuler</button><button type="button" class="btn primary" (click)="applyConfirm()">{{ c === 'publish' ? 'Publier' : 'Repasser en brouillon' }}</button></div>
     </app-modal>
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     button.sess { text-align: start; display: flex; flex-direction: column; gap: 4px; cursor: pointer; font: inherit; color: inherit; }
     button.sess:hover { border-color: var(--brand); }

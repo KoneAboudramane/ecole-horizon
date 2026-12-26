@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Store, RolloverPlan, RolloverRow, PlacementState, PlacementStudent } from '../store';
@@ -26,6 +26,7 @@ type Etat = 'paye' | 'attente' | 'valide' | 'tous';
     .room { padding: 12px 14px; } .room .meter { margin: 8px 0 4px; }
     @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>{{ full ? 'Fin d’année et nouvelle année' : 'Répartition des élèves' }}</h1>
@@ -477,6 +478,7 @@ export class AnneePage {
 @Component({
   selector: 'app-anciens',
   imports: [FitHeight, FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <div class="page">
     <div class="page-head"><div><h1>Anciens élèves et exclus</h1>

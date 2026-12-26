@@ -1,4 +1,4 @@
-import { Component, computed, effect, HostListener, inject, signal } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Discipline } from './pages/discipline';
 import { DecisionsPage } from './pages/decisions';
@@ -212,6 +212,7 @@ const IDLE_MS = 20 * 60 * 1000;
   imports: [FormsModule, PushCta, HelpButton, HelpOverlay, MaClassePage, VitrinePage, Icon, Avatar, SchoolLogo, LangSwitch, ThemeToggle, Dashboard, ElevesPage, FichePage, ClassesPage, MatieresPage, ComptesPage, ParametresPage,
     AnnoncesPage, JournalPage, NotesPage, BulletinsPage, AppelPage, PresencesPage, PaiementsPage, CaissePage, ImpayesPage, TarifsPage, RapprochementPage, PayerPage, Discipline, DecisionsPage, EdtPage, CahierPage, ExamensPage, MessagesPage, ProfilPage, StatsPage, AnneePage, AnciensPage, ArchivesPage, RepartitionPage, ConduitePage, EducateursPage, DevoirsPage, CoursPage, RolesPage],
   templateUrl: './app.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.css',
 })
 export class App {

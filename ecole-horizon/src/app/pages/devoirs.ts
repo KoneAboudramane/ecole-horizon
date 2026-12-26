@@ -1,4 +1,4 @@
-import { Component, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '../store';
 import { Icon, Modal } from '../ui';
@@ -332,6 +332,7 @@ const blankQ = (kind: 'qcm' | 'vf'): HwQuestion => ({ kind, text: '', choices: k
       </div>
     </app-modal>
   }`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     button.item { text-align: start; display: flex; flex-direction: column; gap: 5px; cursor: pointer; font: inherit; color: inherit; }
     button.item:hover { border-color: var(--brand); }
